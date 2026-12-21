@@ -1,0 +1,157 @@
+import { perbarui, tulis } from './db';
+
+const API = 'https://www.googleapis.com/drive/v3';
+const UNGGAH = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
+const STOK_ID = 20;
+
+export type KodeGalat = 'jaringan' | 'belum_tersambung' | 'dicabut' | 'penuh' | 'izin_publik' | 'id_ditolak' | 'folder_hilang' | 'lain';
+
+export class GalatDrive extends Error {
+  constructor(
+    readonly kode: KodeGalat,
+    pesan: string,
+  ) {
+    super(pesan);
+  }
+}
+
+let token: { nilai: string; sampai: number } | null = null;
+export const lupakanToken = () => (token = null);
+
+async function ambil(url: string, init?: RequestInit) {
+  try {
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(60_000) });
+  } catch {
+    throw new GalatDrive('jaringan', 'Tidak ada sambungan internet.');
+  }
+}
+
+export interface StatusServer {
+  dikonfigurasi: boolean;
+  tersambung: boolean;
+  alamatCallback: string;
+}
+
+export async function statusServer(): Promise<StatusServer> {
+  const r = await ambil('/api/drive/status');
+  if (!r.ok) throw new GalatDrive('jaringan', 'Server tidak menjawab.');
+  return r.json();
+}
+
+async function ambilToken() {
+  if (token && token.sampai > Date.now()) return token.nilai;
+  const r = await ambil('/api/drive/token', { method: 'POST' });
+  const data = await r.json().catch(() => ({}));
+  if (r.ok) {
+    token = { nilai: data.token, sampai: Date.now() + (data.berlaku - 120) * 1000 };
+    return token.nilai;
+  }
+  if (data.kode === 'dicabut') throw new GalatDrive('dicabut', 'Sambungan Google Drive terputus. Sambungkan lagi.');
+  if (r.status === 401 || r.status === 503) throw new GalatDrive('belum_tersambung', 'Google Drive belum disambungkan.');
+  throw new GalatDrive('jaringan', 'Google tidak menjawab.');
+}
+
+async function google(url: string, init: RequestInit = {}, ulang = true): Promise<Response> {
+  const r = await ambil(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${await ambilToken()}` } });
+  if (r.status === 401 && ulang) {
+    lupakanToken();
+    return google(url, init, false);
+  }
+  return r;
+}
+
+async function galatDari(r: Response) {
+  const data = await r.json().catch(() => null);
+  const alasan: string = data?.error?.errors?.[0]?.reason ?? '';
+  if (alasan === 'storageQuotaExceeded') return new GalatDrive('penuh', 'Google Drive penuh. Kosongkan ruang atau pakai akun lain.');
+  if (r.status === 429 || r.status >= 500 || /rateLimit/i.test(alasan)) return new GalatDrive('jaringan', 'Google sedang sibuk.');
+  return new GalatDrive('lain', data?.error?.message ?? `Google menjawab dengan kode ${r.status}.`);
+}
+
+const kirimJson = (isi: unknown): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(isi),
+});
+
+export interface AkunDrive {
+  email: string;
+  terpakai: number;
+  batas: number | null;
+}
+
+export async function akunDrive(): Promise<AkunDrive> {
+  const r = await google(`${API}/about?fields=user(emailAddress),storageQuota(limit,usage)`);
+  if (!r.ok) throw await galatDari(r);
+  const d = await r.json();
+  const email: string = d.user?.emailAddress ?? '';
+  // ID file dan folder terikat pada akun. Ganti akun berarti stok lama tidak berlaku.
+  const berganti = await perbarui<string, boolean>('akunDrive', (lama) => ({ baru: email, hasil: lama !== email }));
+  if (berganti) await Promise.all([tulis('idDrive', undefined), tulis('folderDrive', undefined)]);
+  return { email, terpakai: Number(d.storageQuota?.usage ?? 0), batas: d.storageQuota?.limit ? Number(d.storageQuota.limit) : null };
+}
+
+/** ID file dipesan selagi online, supaya QR tetap bisa dibuat ketika internet putus. */
+export async function isiStokId() {
+  const kurang = await perbarui<string[], boolean>('idDrive', (l) => ({ baru: l, hasil: (l?.length ?? 0) < STOK_ID / 2 }));
+  if (!kurang) return;
+  const r = await google(`${API}/files/generateIds?count=${STOK_ID}&space=drive&type=files`);
+  if (!r.ok) throw await galatDari(r);
+  const { ids } = (await r.json()) as { ids: string[] };
+  await perbarui<string[]>('idDrive', (l) => ({ baru: [...(l ?? []), ...ids] }));
+}
+
+export const ambilIdStok = () => perbarui<string[], string | undefined>('idDrive', (l) => ({ baru: l?.slice(1), hasil: l?.[0] }));
+
+export async function folderAcara(acara: string): Promise<string> {
+  const ada = await perbarui<Record<string, string>, string | undefined>('folderDrive', (l) => ({ baru: l, hasil: l?.[acara] }));
+  if (ada) return ada;
+  const r = await google(`${API}/files?fields=id`, kirimJson({ name: `Photobooth - ${acara}`, mimeType: 'application/vnd.google-apps.folder' }));
+  if (!r.ok) throw await galatDari(r);
+  const { id } = await r.json();
+  await perbarui<Record<string, string>>('folderDrive', (l) => ({ baru: { ...l, [acara]: id } }));
+  return id;
+}
+
+export const lupakanFolder = (acara: string) =>
+  perbarui<Record<string, string>>('folderDrive', (l) => {
+    const { [acara]: _, ...sisa } = l ?? {};
+    return { baru: sisa };
+  });
+
+export async function unggahFoto(id: string, folder: string, nama: string, berkas: Blob) {
+  const batas = `pb${crypto.randomUUID()}`;
+  const meta = JSON.stringify({ id, name: nama, mimeType: berkas.type, parents: [folder] });
+  const r = await google(UNGGAH, {
+    method: 'POST',
+    headers: { 'Content-Type': `multipart/related; boundary=${batas}` },
+    body: new Blob([
+      `--${batas}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${batas}\r\nContent-Type: ${berkas.type}\r\n\r\n`,
+      berkas,
+      `\r\n--${batas}--`,
+    ]),
+  });
+  // 409 berarti unggahan sebelumnya sudah sampai, hanya jawabannya yang hilang.
+  if (r.ok || r.status === 409) return;
+  if (r.status === 404) throw new GalatDrive('folder_hilang', 'Folder acara di Drive sudah dihapus.');
+  if (r.status === 400) throw new GalatDrive('id_ditolak', 'ID file ditolak Google.');
+  throw await galatDari(r);
+}
+
+export async function bukaUntukTautan(id: string) {
+  const r = await google(`${API}/files/${id}/permissions?fields=id`, kirimJson({ type: 'anyone', role: 'reader' }));
+  if (r.ok) return;
+  if (r.status === 404) throw new GalatDrive('id_ditolak', 'File tidak ada lagi di Drive.');
+  const galat = await galatDari(r);
+  if (r.status === 403 && galat.kode === 'lain') {
+    throw new GalatDrive('izin_publik', 'Akun Google ini tidak boleh berbagi lewat link publik. Pakai akun Google pribadi.');
+  }
+  throw galat;
+}
+
+export const tautanDrive = (id: string) => `https://drive.google.com/file/d/${id}/view`;
+
+export async function putuskanDrive() {
+  await ambil('/api/drive/putus', { method: 'POST' });
+  lupakanToken();
+}
