@@ -1,0 +1,120 @@
+# Photobooth
+
+Photobooth untuk acara pribadi. Berjalan di browser, di komputer maupun tablet. Tamu memilih strip 4 foto atau satu foto, lalu mencetak atau mengambil fotonya lewat QR menuju Google Drive.
+
+- Foto selalu disimpan dulu di perangkat, lalu diunggah ke Google Drive. Internet putus tidak menghentikan booth.
+- Foto dikirim langsung dari browser ke Google Drive. Server hanya mengurus izin Google, tanpa database.
+- Halaman tamu: `/`. Halaman penyelenggara: `/pengaturan`, dijaga PIN dan tidak ditautkan dari layar tamu.
+
+## Menjalankan di komputer
+
+Butuh Node.js 22 atau lebih baru.
+
+```bash
+npm install
+npm run build
+npm start
+```
+
+Buka <http://localhost:8107/pengaturan>, buat PIN, lalu atur acara. Booth ada di <http://localhost:8107/>.
+
+Kamera hanya boleh dipakai browser di `http://localhost` atau alamat `https://`. Karena itu tablet tidak bisa membuka `http://192.168.x.x:8107`. Untuk tablet, pakai Vercel.
+
+### Cetak tanpa dialog di Windows
+
+Klik dua kali `buka-booth.bat`. Berkas ini menyalakan server, lalu membuka Chrome dengan cetak langsung ke printer default Windows. Atur dulu printer default, ukuran kertas, dan mode tanpa tepi di pengaturan printer Windows.
+
+Jendela ini memakai profil Chrome tersendiri, jadi pengaturan dan fotonya terpisah dari Chrome biasa. Pakai salah satu saja selama acara.
+
+## Memasang di Vercel
+
+1. Simpan proyek ini ke repositori Git milikmu, lalu impor di Vercel. Preset Vite terbaca otomatis.
+2. Isi tiga environment variable dari bagian Google Drive di bawah, lalu deploy ulang.
+3. Buka alamat Vercel di Chrome tablet, lalu pilih "Tambahkan ke layar utama" supaya tampil penuh.
+
+Pengaturan, PIN, foto, dan sambungan Drive tersimpan per perangkat dan per alamat. Setelah pindah dari localhost ke Vercel, atur lagi sekali.
+
+## Menyambungkan Google Drive
+
+Dilakukan sekali di [Google Cloud Console](https://console.cloud.google.com/).
+
+1. Buat project, lalu aktifkan **Google Drive API**.
+2. Di **Google Auth Platform**, isi nama aplikasi dan email. Pilih audience **External**.
+3. Di bagian scope, tambahkan `https://www.googleapis.com/auth/drive.file`. Izin ini hanya memberi akses ke file yang dibuat aplikasi.
+4. Klik **Publish app** sampai statusnya **In production**. Kalau tetap **Testing**, sambungan putus setiap 7 hari.
+5. Buat **OAuth client ID** jenis **Web application**. Isi Authorized redirect URIs dengan alamat yang tampil di `/pengaturan#drive`:
+   - `http://localhost:8107/api/drive/callback`
+   - `https://NAMA-PROYEK.vercel.app/api/drive/callback`
+6. Salin `.env.example` menjadi `.env` dan isi nilainya. Di Vercel, isi nama yang sama di Settings > Environment Variables.
+
+| Nama | Isi |
+|------|-----|
+| `GOOGLE_CLIENT_ID` | Client ID dari langkah 5 |
+| `GOOGLE_CLIENT_SECRET` | Client secret dari langkah 5 |
+| `KUNCI_SESI` | Teks acak minimal 32 karakter. Buat dengan `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+
+Jalankan ulang server, buka `/pengaturan#drive`, lalu ketuk **Sambungkan Google Drive**.
+
+Yang perlu diketahui:
+
+- Setiap foto bisa dibuka siapa pun yang punya tautannya. Folder acaranya tidak dibagikan, jadi tamu tidak bisa melihat foto tamu lain.
+- Akun Google Workspace sering melarang tautan publik. Pakai akun Google pribadi.
+- Mengganti `KUNCI_SESI` memutus sambungan Drive di semua perangkat.
+
+## Kamera Canon EOS M10
+
+Statusnya uji coba. M10 terdaftar di libgphoto2 dengan dukungan jepret dan live preview, tetapi aplikasi ini belum pernah diuji dengan kamera aslinya. Pustaka browsernya, [web-gphoto2](https://github.com/GoogleChromeLabs/web-gphoto2), sudah diarsipkan pembuatnya.
+
+1. Pakai Chrome atau Edge di Android atau komputer. iPad tidak bisa.
+2. Di kamera: kualitas gambar JPEG, Wi-Fi mati, hemat daya mati.
+3. Sambungkan kabel USB. Di tablet, tambahkan adaptor OTG.
+4. Di `/pengaturan#kamera`, pilih **Canon lewat USB**, lalu **Pasangkan Canon**.
+
+Di Windows, driver kamera harus diganti ke WinUSB dengan [Zadig](https://zadig.akeo.ie/). Setelah diganti, Windows tidak lagi mengenali kamera itu sebagai perangkat foto sampai drivernya dikembalikan lewat Device Manager. Coba dulu di tablet Android, karena di sana driver tidak perlu diganti.
+
+Kalau Canon terputus saat acara, layar booth menawarkan pindah ke kamera perangkat.
+
+## Printer
+
+- Browser tidak bisa memeriksa printer. Penyelenggara mencentang **Printer tersambung** di `/pengaturan#cetak`. Saat dicentang, tamu melihat tombol cetak dan QR. Saat tidak, hanya QR.
+- Satu lembar 4x6 inci berisi dua strip yang sama atau satu foto tunggal.
+- Printer yang tidak bisa cetak tanpa tepi, misalnya HP DeskJet 2700, memotong pinggir gambar. Naikkan **Tepi kosong**, atau pilih kertas A4 lalu gunting.
+- Di tablet Android, dialog cetak selalu muncul.
+
+## Sebelum acara
+
+1. Buka booth sekali saat ada internet, supaya berkasnya tersimpan untuk dipakai offline.
+2. Ambil satu foto, scan QR-nya dengan HP lain, lalu cetak satu lembar.
+3. Isi nama acara. Setiap nama acara mendapat folder sendiri di Drive.
+4. Colokkan daya tablet dan pakai mode kiosk atau screen pinning supaya tamu tidak keluar dari booth.
+
+Jangan menghapus data situs di Chrome sebelum `/pengaturan#foto` menunjukkan 0 foto belum di Drive. Foto yang belum terunggah hanya ada di sana.
+
+**Lupa PIN.** Tekan F12 di komputer, buka Console, jalankan `localStorage.removeItem('pb_pin')`, lalu muat ulang. Di tablet, hapus data situs lewat setelan Chrome setelah semua foto masuk Drive.
+
+## Pengembangan
+
+```bash
+npm run dev     # http://localhost:8107 dengan muat ulang otomatis
+npm test        # tes unit
+npm run build   # periksa tipe lalu build ke dist/
+```
+
+| Folder | Isi |
+|--------|-----|
+| `src/booth` | Layar tamu |
+| `src/pengaturan` | Halaman penyelenggara |
+| `src/lib` | Penyimpanan, bingkai, kamera, cetak, Drive, antrean unggah |
+| `server` | Izin Google dan server lokal |
+| `api` | Pintu masuk Vercel Functions, meneruskan ke `server/drive.js` |
+
+Ikon aplikasi masih sementara. Ganti `public/ikon.svg`, `ikon-192.png`, dan `ikon-512.png` dengan logomu.
+
+`public/gphoto2` disalin utuh dari paket `web-gphoto2` (LGPL-2.1-or-later) setiap build. Lisensinya ikut di folder itu.
+
+## Hasil pemeriksaan, 21 Desember 2026
+
+- `npm audit`: 0 kerentanan.
+- `npm test`: 37 tes lolos.
+- Alur tamu dan pengaturan dicoba di Chrome dengan kamera tiruan, pada 12 ukuran layar dari 390x844 sampai 1920x1080. Contoh tampilannya ada di `docs/screenshots`.
+- Google Drive dicoba dengan server tiruan, dan Canon dengan kamera simulasi. Akun Google, Canon EOS M10, printer, dan tablet yang asli belum dicoba.
