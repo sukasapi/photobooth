@@ -1,0 +1,37 @@
+{
+  "name": "photobooth",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Photobooth untuk acara pribadi: strip atau foto tunggal, cetak, QR Google Drive.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "gphoto2": "node scripts/salin-gphoto2.js",
+    "dev": "npm run gphoto2 && vite",
+    "build": "npm run gphoto2 && tsc --noEmit && vite build",
+    "start": "node server/lokal.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "web-gphoto2": "^0.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/w3c-web-usb": "^1.0.14",
+    "@vitejs/plugin-react": "^6.3.1",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
