@@ -914,7 +914,7 @@ code,
 
 .galeri {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr));
   gap: 1.5rem;
   width: 100%;
   list-style: none;
@@ -922,7 +922,7 @@ code,
 
 .kartu-foto {
   display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr);
+  grid-template: 'foto info qr' 'aksi aksi aksi' / 7rem minmax(0, 1fr) auto;
   gap: 0.75rem 1rem;
   align-items: start;
   align-content: start;
@@ -931,14 +931,37 @@ code,
 }
 
 .kartu-foto > img {
+  grid-area: foto;
   width: 100%;
   max-height: 14rem;
   object-fit: contain;
   object-position: top;
 }
 
+.kartu-info {
+  grid-area: info;
+}
+
+.qr-kecil {
+  grid-area: qr;
+  justify-self: start;
+  width: 7rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hijau);
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.qr-kecil .qr {
+  margin-bottom: 0.25rem;
+}
+
 .kartu-aksi {
-  grid-column: 1 / -1;
+  grid-area: aksi;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -968,6 +991,12 @@ dialog h2 {
 dialog .baris-tombol {
   justify-content: flex-end;
   margin-top: 1.25rem;
+}
+
+@media (max-width: 480px) {
+  .kartu-foto {
+    grid-template: 'foto qr' 'info info' 'aksi aksi' / 7rem minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 860px) {

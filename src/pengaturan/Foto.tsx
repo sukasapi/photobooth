@@ -35,12 +35,12 @@ function Kartu({ foto, tanya, gagal }: { foto: DataFoto; tanya: (t: Tanya) => vo
       kabariPerubahan();
     });
 
-  const status = foto.status === 'terunggah' ? 'Sudah di Drive' : foto.galat ? `Belum terunggah. ${foto.galat}` : 'Menunggu diunggah';
+  const status = foto.status === 'terunggah' ? 'Sudah di Drive' : foto.galat ? `Belum terunggah. ${foto.galat}` : 'Menunggu diunggah. QR muncul setelah foto ada di Drive.';
   const waktu = teksWaktu(foto.dibuat);
   return (
     <li className="kartu-foto">
       {mini && <img src={mini} alt={`${NAMA_FORMAT[foto.format]}, ${waktu}`} />}
-      <div>
+      <div className="kartu-info">
         <strong>{waktu}</strong>
         <span className="petunjuk">
           {foto.acara}, <span className="angka">{teksUkuran(foto.ukuran)}</span>
@@ -52,6 +52,12 @@ function Kartu({ foto, tanya, gagal }: { foto: DataFoto; tanya: (t: Tanya) => vo
           </span>
         )}
       </div>
+      {foto.status === 'terunggah' && foto.driveId && (
+        <button className="qr-kecil" aria-label={`Perbesar QR, ${waktu}`} onClick={() => tanya({ jenis: 'qr', foto })}>
+          <Qr isi={tautanDrive(foto.driveId)} keterangan="" piksel={360} />
+          <span>Perbesar QR</span>
+        </button>
+      )}
       <div className="kartu-aksi">
         <button className="tombol tombol-garis" onClick={cetakUlang}>
           Cetak
@@ -59,11 +65,6 @@ function Kartu({ foto, tanya, gagal }: { foto: DataFoto; tanya: (t: Tanya) => vo
         <button className="tombol tombol-garis" onClick={() => denganBerkas((b) => unduh(b, namaBerkas(foto.dibuat, foto.format)))}>
           Unduh
         </button>
-        {foto.status === 'terunggah' && (
-          <button className="tombol tombol-garis" onClick={() => tanya({ jenis: 'qr', foto })}>
-            QR
-          </button>
-        )}
         <button className="tombol tombol-garis tombol-hapus" onClick={() => tanya({ jenis: 'hapus', foto })}>
           Hapus
         </button>
