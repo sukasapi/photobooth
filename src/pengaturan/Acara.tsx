@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Lembar } from '../booth/Lembar';
-import { UKURAN } from '../lib/bingkai';
+import { UKURAN, bacaLubang } from '../lib/bingkai';
 import { baca, tulis, type Format } from '../lib/db';
 import { ubahPengaturan, usePengaturan } from '../lib/pengaturan';
 import { NAMA_FORMAT, kunciTempelan, useBingkai } from '../lib/tampilan';
@@ -28,11 +28,12 @@ function Tempelan({ format, berubah }: { format: Format; berubah: () => void }) 
     try {
       const g = await createImageBitmap(berkas);
       const rasioPas = Math.abs(g.width / g.height - w / h) < 0.02;
+      const terbaca = rasioPas && bacaLubang(g, format);
       g.close();
       if (!rasioPas) return setPesan(`Ukurannya belum pas. Buat ${w} x ${h} piksel.`);
       await tulis<Blob>(kunciTempelan(format), berkas);
       setAda(true);
-      setPesan('');
+      setPesan(terbaca ? '' : `Terpasang, tapi ${UKURAN[format].jumlah} lubang foto transparannya tidak terbaca. Foto memakai posisi standar.`);
       berubah();
     } catch {
       setPesan('Berkas ini tidak bisa dibuka sebagai gambar.');
@@ -132,7 +133,7 @@ export function Acara() {
         </fieldset>
 
         <h3>Gambar bingkai sendiri</h3>
-        <p className="petunjuk">Opsional. Gambar ditumpuk di atas foto dan teks.</p>
+        <p className="petunjuk">Opsional. Gambar ditumpuk di atas foto dan teks. Posisi foto mengikuti lubang transparan di gambar.</p>
         <Tempelan format="strip" berubah={naik} />
         <Tempelan format="tunggal" berubah={naik} />
       </section>

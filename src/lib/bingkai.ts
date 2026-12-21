@@ -12,6 +12,8 @@ export interface Bingkai {
   keterangan: string;
   warnaKertas: string;
   tempelan?: CanvasImageSource | null;
+  /** Posisi foto menurut lubang transparan di tempelan. Kosong berarti memakai posisi standar. */
+  lubang?: Kotak[] | null;
 }
 
 const FONT = '"Plus Jakarta Sans Variable", sans-serif';
@@ -34,6 +36,54 @@ export function potongTengah(sw: number, sh: number, rasio: number): Kotak {
   const w = Math.min(sw, sh * rasio);
   const h = w / rasio;
   return { x: (sw - w) / 2, y: (sh - h) / 2, w, h };
+}
+
+// Garis hias setipis ini di dalam lubang tidak dianggap batas lubang.
+const GARIS_HIAS = 12;
+// Foto dilebihkan ke balik bingkai supaya kertas tidak mengintip di tepinya.
+const LEBIH = 9;
+
+/** Rentang [awal, akhir) yang lolos uji. Celah tipis di antaranya dianggap menyatu. */
+function rentangLolos(n: number, lolos: (i: number) => boolean, celah: number) {
+  const hasil: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    if (!lolos(i)) continue;
+    const akhir = hasil.at(-1);
+    if (akhir && i - akhir[1] <= celah) akhir[1] = i + 1;
+    else hasil.push([i, i + 1]);
+  }
+  return hasil;
+}
+
+/** Mencari lubang foto dari piksel RGBA sebuah tempelan. Null kalau jumlah atau ukurannya tidak masuk akal. */
+export function cariLubang(rgba: Uint8ClampedArray, lebar: number, tinggi: number, format: Format): Kotak[] | null {
+  const { w, h } = UKURAN[format];
+  const standar = jendela(format);
+  const skala = w / lebar;
+  const celah = GARIS_HIAS / skala;
+  const bening = (x: number, y: number) => rgba[(y * lebar + x) * 4 + 3]! < 230;
+
+  const perBaris = new Uint32Array(tinggi);
+  for (let y = 0; y < tinggi; y++) for (let x = 0; x < lebar; x++) if (bening(x, y)) perBaris[y]!++;
+  const baris = rentangLolos(tinggi, (y) => perBaris[y]! >= lebar / 2, celah).filter(([a, b]) => (b - a) * skala >= standar[0]!.h / 2);
+  if (baris.length !== standar.length) return null;
+
+  return baris.map(([y0, y1]) => {
+    const perKolom = new Uint32Array(lebar);
+    for (let y = y0; y < y1; y++) for (let x = 0; x < lebar; x++) if (bening(x, y)) perKolom[x]!++;
+    const [x0, x1] = rentangLolos(lebar, (x) => perKolom[x]! >= (y1 - y0) / 2, celah).reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a), [0, 0]);
+    const x = Math.max(0, x0 * skala - LEBIH);
+    const y = Math.max(0, y0 * skala - LEBIH);
+    return { x, y, w: Math.min(w, x1 * skala + LEBIH) - x, h: Math.min(h, y1 * skala + LEBIH) - y };
+  });
+}
+
+export function bacaLubang(tempelan: CanvasImageSource, format: Format) {
+  const lebar = UKURAN[format].w / 3;
+  const tinggi = UKURAN[format].h / 3;
+  const { ctx } = kanvas(lebar, tinggi);
+  ctx.drawImage(tempelan, 0, 0, lebar, tinggi);
+  return cariLubang(ctx.getImageData(0, 0, lebar, tinggi).data, lebar, tinggi, format);
 }
 
 function luminans(hex: string) {
@@ -90,10 +140,13 @@ export function gambarLembar(ctx: CanvasRenderingContext2D, format: Format, foto
   ctx.fillStyle = b.warnaKertas;
   ctx.fillRect(0, 0, w, h);
 
-  jendela(format).forEach((j, i) => {
+  const standar = jendela(format);
+  (b.lubang ?? standar).forEach((j, i) => {
     const f = foto[i];
     if (f) {
-      ctx.drawImage(f, j.x, j.y, j.w, j.h);
+      // Foto sudah dipotong seukuran jendela standar oleh potongFoto.
+      const p = potongTengah(standar[i]!.w, standar[i]!.h, j.w / j.h);
+      ctx.drawImage(f, p.x, p.y, p.w, p.h, j.x, j.y, j.w, j.h);
     } else {
       ctx.save();
       ctx.globalAlpha = 0.16;

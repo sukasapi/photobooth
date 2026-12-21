@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Bingkai } from './bingkai';
+import { bacaLubang, type Bingkai } from './bingkai';
 import { baca, type Format } from './db';
 import type { Pengaturan } from './pengaturan';
 
@@ -21,11 +21,13 @@ export function keterangan(p: Pengaturan) {
 
 export async function siapkanBingkai(p: Pengaturan, format: Format): Promise<Bingkai> {
   const berkas = await baca<Blob>(kunciTempelan(format));
+  const tempelan = berkas ? await createImageBitmap(berkas).catch(() => null) : null;
   return {
     acara: p.acara.trim(),
     keterangan: keterangan(p),
     warnaKertas: p.warnaKertas,
-    tempelan: berkas ? await createImageBitmap(berkas).catch(() => null) : null,
+    tempelan,
+    lubang: tempelan && bacaLubang(tempelan, format),
   };
 }
 

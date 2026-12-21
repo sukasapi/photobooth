@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UKURAN, jendela, kontras, potongTengah, warnaTeks } from '../src/lib/bingkai';
+import { UKURAN, cariLubang, jendela, kontras, potongTengah, warnaTeks } from '../src/lib/bingkai';
 import { gayaCetak } from '../src/lib/cetak';
 
 describe('jendela foto', () => {
@@ -18,6 +18,48 @@ describe('jendela foto', () => {
   it('strip berasio 2x6 inci dan foto tunggal 6x4 inci', () => {
     expect(UKURAN.strip.h / UKURAN.strip.w).toBe(3);
     expect(UKURAN.tunggal.w / UKURAN.tunggal.h).toBe(1.5);
+  });
+});
+
+describe('cariLubang', () => {
+  const L = 300;
+  const T = 900;
+  /** Tempelan pejal 300 x 900 dengan lubang [x, y, w, h], semua dalam ukuran sepertiga. */
+  function tempelan(lubang: number[][], alfaBingkai = 255) {
+    const d = new Uint8ClampedArray(L * T * 4).fill(alfaBingkai);
+    const isi = (x: number, y: number, w: number, h: number, alfa: number) => {
+      for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) d[(j * L + i) * 4 + 3] = alfa;
+    };
+    for (const [x, y, w, h] of lubang as [number, number, number, number][]) isi(x, y, w, h, 0);
+    return { d, isi };
+  }
+  const rapat = [0, 1, 2, 3].map((i) => [18, 24 + i * 204, 264, 194]);
+
+  it('foto menutup penuh lubang yang jaraknya tidak standar', () => {
+    const hasil = cariLubang(tempelan(rapat).d, L, T, 'strip')!;
+    expect(hasil).toHaveLength(4);
+    hasil.forEach((k, i) => {
+      const [x, y, w, h] = rapat[i]!.map((v) => v * 3) as [number, number, number, number];
+      expect(k.x).toBeLessThan(x);
+      expect(k.y).toBeLessThan(y);
+      expect(k.x + k.w).toBeGreaterThan(x + w);
+      expect(k.y + k.h).toBeGreaterThan(y + h);
+      if (i > 0) expect(k.y).toBeGreaterThan(hasil[i - 1]!.y + hasil[i - 1]!.h);
+    });
+  });
+
+  it('garis hias tipis di dalam lubang tidak memotong foto', () => {
+    const { d, isi } = tempelan(rapat);
+    for (const [x, y, w] of rapat as [number, number, number][]) isi(x, y + 3, w, 2, 255);
+    expect(cariLubang(d, L, T, 'strip')).toEqual(cariLubang(tempelan(rapat).d, L, T, 'strip'));
+  });
+
+  it.each([
+    ['jumlah lubang kurang', rapat.slice(1)],
+    ['tidak ada lubang', []],
+    ['semuanya transparan', [[0, 0, L, T]]],
+  ])('memakai posisi standar ketika %s', (_, lubang) => {
+    expect(cariLubang(tempelan(lubang).d, L, T, 'strip')).toBeNull();
   });
 });
 
