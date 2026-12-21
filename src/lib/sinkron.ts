@@ -160,7 +160,7 @@ export async function picuSinkron(paksa = false) {
 export function mulaiSinkron() {
   addEventListener('online', () => {
     atur({ online: true });
-    void picuSinkron(true);
+    void periksaSambungan().then(() => picuSinkron(true));
   });
   addEventListener('offline', () => atur({ online: false }));
   void periksaSambungan().then(() => picuSinkron());

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { putuskanDrive } from '../lib/drive';
+import { useKeadaanSamakan } from '../lib/samakan';
 import { periksaSambungan, picuSinkron, useSinkron } from '../lib/sinkron';
 import { teksUkuran } from '../lib/tampilan';
 import { Dialog } from './Dialog';
@@ -12,8 +13,17 @@ const HASIL: Record<string, string> = {
   belum_dikonfigurasi: 'Client ID Google belum diisi di server.',
 };
 
+const SAMAKAN = {
+  belum: 'Memeriksa pengaturan di Drive...',
+  bekerja: 'Menyamakan pengaturan...',
+  sama: 'Browser ini sudah sama dengan Drive.',
+  bentrok: 'Pilih dulu pengaturan yang mau dipakai, di bagian atas halaman ini.',
+  gagal: 'Pengaturan belum bisa disamakan.',
+};
+
 export function Drive() {
   const s = useSinkron();
+  const samakan = useKeadaanSamakan();
   const [hasil] = useState(() => new URLSearchParams(location.search).get('drive') ?? '');
   const [tanya, setTanya] = useState(false);
   const [gagalPutus, setGagalPutus] = useState(false);
@@ -63,7 +73,7 @@ export function Drive() {
           <p>
             {s.sambungan === 'dicabut'
               ? 'Google memutus sambungan ini. Foto baru tetap disimpan di perangkat dan diunggah setelah kamu menyambungkannya lagi.'
-              : 'Sambungkan akun Google tempat foto disimpan. Aplikasi hanya bisa melihat file yang dibuatnya sendiri.'}
+              : 'Sambungkan akun Google tempat foto disimpan. Kalau akun itu sudah dipakai di browser lain, pengaturannya ikut terambil. Aplikasi hanya bisa melihat file yang dibuatnya sendiri.'}
           </p>
           <a className="tombol tombol-hijau" href="/api/drive/mulai">
             Sambungkan Google Drive
@@ -92,6 +102,18 @@ export function Drive() {
               {s.galat}
             </p>
           )}
+          <div className="isian">
+            <h3>Pengaturan di semua browser</h3>
+            <p className="petunjuk">
+              Nama acara, bingkai, footer, dan hitung mundur sama di semua browser yang tersambung ke akun ini. Kamera, printer, hapus otomatis, dan
+              PIN tetap diatur di tiap perangkat.
+            </p>
+            {s.online && (
+              <p role="status" className={samakan.status === 'gagal' ? 'pesan-galat' : undefined}>
+                {SAMAKAN[samakan.status]} {samakan.galat}
+              </p>
+            )}
+          </div>
           <button className="tombol tombol-garis" onClick={() => setTanya(true)}>
             Putuskan akun ini
           </button>

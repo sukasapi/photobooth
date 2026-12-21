@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { bacaLubang, type Bingkai } from './bingkai';
-import { baca, type Format } from './db';
+import { baca, tulis, type Format } from './db';
 import type { Pengaturan } from './pengaturan';
 
 export const kunciTempelan = (format: Format) => `tempelan-${format}`;
@@ -31,7 +31,27 @@ export async function siapkanBingkai(p: Pengaturan, format: Format): Promise<Bin
   };
 }
 
-export function useBingkai(p: Pengaturan, format: Format, versi = 0) {
+let versiTempelan = 0;
+const pendengar = new Set<() => void>();
+
+export async function gantiTempelan(format: Format, berkas: Blob | undefined) {
+  await tulis<Blob>(kunciTempelan(format), berkas);
+  versiTempelan++;
+  pendengar.forEach((f) => f());
+}
+
+/** Naik setiap gambar bingkai diganti, dari halaman ini atau dari browser lain lewat Drive. */
+export const useVersiTempelan = () =>
+  useSyncExternalStore(
+    (p) => {
+      pendengar.add(p);
+      return () => pendengar.delete(p);
+    },
+    () => versiTempelan,
+  );
+
+export function useBingkai(p: Pengaturan, format: Format) {
+  const versi = useVersiTempelan();
   const [b, setB] = useState<Bingkai | null>(null);
   useEffect(() => {
     let aktif = true;

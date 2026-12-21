@@ -731,6 +731,14 @@ select {
   max-width: 38rem;
 }
 
+.atur-isi .bentrok {
+  margin-bottom: 2rem;
+  padding: 1.25rem;
+  border: 2px solid var(--hijau);
+  border-radius: var(--sudut);
+  background: #fff;
+}
+
 .dua-kolom {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

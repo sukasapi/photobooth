@@ -46,7 +46,7 @@ export function Kunci({ terbuka }: { terbuka: () => void }) {
         <h1>{baru ? 'Buat PIN pengaturan' : 'Masukkan PIN'}</h1>
         <p>
           {baru
-            ? 'PIN ini menjaga pengaturan dari tamu. Berlaku hanya di perangkat ini, jadi catat baik-baik.'
+            ? 'PIN ini menjaga pengaturan dari tamu. Berlaku hanya di browser ini, jadi catat baik-baik. Kalau sudah pernah mengatur di browser lain, sambungkan Google Drive setelah ini supaya pengaturannya terambil.'
             : 'Hanya penyelenggara yang bisa mengubah pengaturan.'}
         </p>
         {kolom('pin', 'PIN', pin, setPin, true)}

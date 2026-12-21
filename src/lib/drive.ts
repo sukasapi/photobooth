@@ -1,7 +1,9 @@
 import { fotoBerstatus, perbarui, tulis, ubahFoto } from './db';
 
 const API = 'https://www.googleapis.com/drive/v3';
-const UNGGAH = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
+const UNGGAH = 'https://www.googleapis.com/upload/drive/v3/files';
+// Google membatasi unggahan multipart di 5 MB.
+const BATAS_MULTIPART = 4_500_000;
 const STOK_ID = 20;
 
 export type KodeGalat = 'jaringan' | 'belum_tersambung' | 'dicabut' | 'penuh' | 'izin_publik' | 'id_ditolak' | 'folder_hilang' | 'lain';
@@ -122,18 +124,22 @@ export const lupakanFolder = (acara: string) =>
     return { baru: sisa };
   });
 
-export async function unggahFoto(id: string, folder: string, nama: string, berkas: Blob) {
+function multipart(method: 'POST' | 'PATCH', meta: object, berkas: Blob): RequestInit {
   const batas = `pb${crypto.randomUUID()}`;
-  const meta = JSON.stringify({ id, name: nama, mimeType: berkas.type, parents: [folder] });
-  const r = await google(UNGGAH, {
-    method: 'POST',
+  return {
+    method,
     headers: { 'Content-Type': `multipart/related; boundary=${batas}` },
     body: new Blob([
-      `--${batas}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${batas}\r\nContent-Type: ${berkas.type}\r\n\r\n`,
+      `--${batas}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${batas}\r\nContent-Type: ${berkas.type}\r\n\r\n`,
       berkas,
       `\r\n--${batas}--`,
     ]),
-  });
+  };
+}
+
+export async function unggahFoto(id: string, folder: string, nama: string, berkas: Blob) {
+  const meta = { id, name: nama, mimeType: berkas.type, parents: [folder] };
+  const r = await google(`${UNGGAH}?uploadType=multipart&fields=id`, multipart('POST', meta, berkas));
   // 409 berarti unggahan sebelumnya sudah sampai, hanya jawabannya yang hilang.
   if (r.ok || r.status === 409) return;
   if (r.status === 404) throw new GalatDrive('folder_hilang', 'Folder acara di Drive sudah dihapus.');
@@ -153,6 +159,54 @@ export async function bukaUntukTautan(id: string) {
 }
 
 export const tautanDrive = (id: string) => `https://drive.google.com/file/d/${id}/view`;
+
+export interface BerkasPengaturan {
+  id: string;
+  versi: string;
+}
+
+/** Mencari file pengaturan milik aplikasi ini. Pencarian Google kadang terlambat, jadi ID yang sudah dikenal ikut dicoba. */
+export async function cariPengaturan(idDikenal?: string): Promise<BerkasPengaturan | undefined> {
+  const q = "appProperties has { key='photobooth' and value='pengaturan' } and trashed=false";
+  const r = await google(`${API}/files?${new URLSearchParams({ q, orderBy: 'modifiedTime desc', pageSize: '1', fields: 'files(id)' })}`);
+  if (!r.ok) throw await galatDari(r);
+  const id: string | undefined = (await r.json()).files?.[0]?.id ?? idDikenal;
+  if (!id) return undefined;
+  const rinci = await google(`${API}/files/${id}?fields=id,trashed,appProperties`);
+  if (rinci.status === 404) return undefined;
+  if (!rinci.ok) throw await galatDari(rinci);
+  const d = await rinci.json();
+  return d.trashed ? undefined : { id, versi: d.appProperties?.versi ?? '' };
+}
+
+export async function isiBerkas(id: string): Promise<Blob> {
+  const r = await google(`${API}/files/${id}?alt=media`);
+  if (r.status === 404) throw new GalatDrive('id_ditolak', 'File tidak ada lagi di Drive.');
+  if (!r.ok) throw await galatDari(r);
+  return r.blob();
+}
+
+/** Membuat file baru, atau menimpa file yang ID-nya diberikan. File ini tidak dibagikan ke siapa pun. */
+export async function simpanBerkas(id: string | undefined, meta: object, isi: Blob): Promise<string> {
+  const alamat = id ? `${UNGGAH}/${id}` : UNGGAH;
+  const method = id ? 'PATCH' : 'POST';
+  let r: Response;
+  if (isi.size <= BATAS_MULTIPART) {
+    r = await google(`${alamat}?uploadType=multipart&fields=id`, multipart(method, meta, isi));
+  } else {
+    r = await google(`${alamat}?uploadType=resumable&fields=id`, { ...kirimJson(meta), method });
+    const sesi = r.headers.get('Location');
+    if (r.ok && !sesi) throw new GalatDrive('lain', 'Google tidak memberi alamat unggahan.');
+    if (sesi) r = await ambil(sesi, { method: 'PUT', body: isi });
+  }
+  if (!r.ok) throw await galatDari(r);
+  return (await r.json()).id;
+}
+
+export async function buangBerkas(id: string) {
+  const r = await google(`${API}/files/${id}?fields=id`, { ...kirimJson({ trashed: true }), method: 'PATCH' });
+  if (!r.ok && r.status !== 404) throw await galatDari(r);
+}
 
 export async function putuskanDrive() {
   await ambil('/api/drive/putus', { method: 'POST' });

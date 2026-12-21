@@ -32,7 +32,7 @@ Jendela ini memakai profil Chrome tersendiri, jadi pengaturan dan fotonya terpis
 2. Isi tiga environment variable dari bagian Google Drive di bawah, lalu deploy ulang.
 3. Buka alamat Vercel di Chrome tablet, lalu pilih "Tambahkan ke layar utama" supaya tampil penuh.
 
-Pengaturan, PIN, foto, dan sambungan Drive tersimpan per perangkat dan per alamat. Setelah pindah dari localhost ke Vercel, atur lagi sekali.
+PIN, foto, dan sambungan Drive tersimpan per browser dan per alamat. Setelah pindah dari localhost ke Vercel, buat PIN dan sambungkan Drive sekali lagi. Pengaturannya terambil sendiri, lihat [Satu pengaturan untuk semua browser](#satu-pengaturan-untuk-semua-browser).
 
 ## Menyambungkan Google Drive
 
@@ -61,6 +61,15 @@ Yang perlu diketahui:
 - Setiap foto bisa dibuka siapa pun yang punya tautannya. Folder acaranya tidak dibagikan, jadi tamu tidak bisa melihat foto tamu lain.
 - Akun Google Workspace sering melarang tautan publik. Pakai akun Google pribadi.
 - Mengganti `KUNCI_SESI` memutus sambungan Drive di semua perangkat.
+
+## Satu pengaturan untuk semua browser
+
+Pengaturan dititipkan di Google Drive, di file `Photobooth - pengaturan.json`. File ini tidak dibagikan ke siapa pun. Browser lain cukup disambungkan ke akun yang sama, lalu pengaturannya terambil sendiri. Alamat localhost dan Vercel juga bisa saling berbagi, asalkan memakai Client ID yang sama.
+
+- **Ikut sama:** nama acara, teks kecil, tanggal, warna kertas, gambar bingkai, nama aplikasi, footer, hitung mundur, cermin, dan waktu kembali ke awal.
+- **Tetap per perangkat:** kamera, printer, ukuran kertas, hapus otomatis, folder penyimpanan, dan PIN.
+- Perubahan diperiksa setiap menit di layar awal booth, tidak pernah selagi tamu difoto.
+- Kalau sebuah browser sudah telanjur diatur berbeda, `/pengaturan` menanyakan mana yang dipakai.
 
 ## Bingkai dan nama aplikasi
 
@@ -133,6 +142,6 @@ Ikon aplikasi masih sementara. Ganti `public/ikon.svg`, `ikon-192.png`, dan `iko
 ## Hasil pemeriksaan, 21 Desember 2026
 
 - `npm audit`: 0 kerentanan.
-- `npm test`: 52 tes lolos.
+- `npm test`: 66 tes lolos.
 - Alur tamu dan pengaturan dicoba di Chrome dengan kamera tiruan, pada 12 ukuran layar dari 390x844 sampai 1920x1080. Contoh tampilannya ada di `docs/screenshots`.
 - Google Drive dicoba dengan server tiruan, dan Canon dengan kamera simulasi. Akun Google, Canon EOS M10, printer, dan tablet yang asli belum dicoba.

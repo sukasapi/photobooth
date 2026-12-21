@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Lembar } from '../booth/Lembar';
 import { UKURAN, bacaLubang } from '../lib/bingkai';
-import { baca, tulis, type Format } from '../lib/db';
-import { ubahPengaturan, usePengaturan } from '../lib/pengaturan';
-import { NAMA_FORMAT, kunciTempelan, useBingkai } from '../lib/tampilan';
+import { baca, type Format } from '../lib/db';
+import { tandaiBerubah, ubahPengaturan, usePengaturan } from '../lib/pengaturan';
+import { NAMA_FORMAT, gantiTempelan, kunciTempelan, useBingkai, useVersiTempelan } from '../lib/tampilan';
 
 const WARNA = [
   ['#FFFFFF', 'Putih'],
@@ -14,13 +14,14 @@ const WARNA = [
   ['#E7B8B0', 'Merah muda'],
 ] as const;
 
-function Tempelan({ format, berubah }: { format: Format; berubah: () => void }) {
+function Tempelan({ format }: { format: Format }) {
   const { w, h } = UKURAN[format];
   const [ada, setAda] = useState(false);
   const [pesan, setPesan] = useState('');
+  const versi = useVersiTempelan();
   useEffect(() => {
     void baca<Blob>(kunciTempelan(format)).then((b) => setAda(Boolean(b)));
-  }, [format]);
+  }, [format, versi]);
 
   const pasang = async (berkas: File | undefined) => {
     if (!berkas) return;
@@ -31,19 +32,17 @@ function Tempelan({ format, berubah }: { format: Format; berubah: () => void }) 
       const terbaca = rasioPas && bacaLubang(g, format);
       g.close();
       if (!rasioPas) return setPesan(`Ukurannya belum pas. Buat ${w} x ${h} piksel.`);
-      await tulis<Blob>(kunciTempelan(format), berkas);
-      setAda(true);
+      await gantiTempelan(format, berkas);
+      tandaiBerubah();
       setPesan(terbaca ? '' : `Terpasang, tapi ${UKURAN[format].jumlah} lubang foto transparannya tidak terbaca. Foto memakai posisi standar.`);
-      berubah();
     } catch {
       setPesan('Berkas ini tidak bisa dibuka sebagai gambar.');
     }
   };
 
   const lepas = async () => {
-    await tulis(kunciTempelan(format), undefined);
-    setAda(false);
-    berubah();
+    await gantiTempelan(format, undefined);
+    tandaiBerubah();
   };
 
   const id = `tempelan-${format}`;
@@ -86,10 +85,8 @@ function Tempelan({ format, berubah }: { format: Format; berubah: () => void }) 
 
 export function Acara() {
   const p = usePengaturan();
-  const [versi, setVersi] = useState(0);
-  const strip = useBingkai(p, 'strip', versi);
-  const tunggal = useBingkai(p, 'tunggal', versi);
-  const naik = () => setVersi((v) => v + 1);
+  const strip = useBingkai(p, 'strip');
+  const tunggal = useBingkai(p, 'tunggal');
 
   return (
     <div className="dua-kolom">
@@ -134,8 +131,8 @@ export function Acara() {
 
         <h3>Gambar bingkai sendiri</h3>
         <p className="petunjuk">Opsional. Gambar ditumpuk di atas foto dan teks. Posisi foto mengikuti lubang transparan di gambar.</p>
-        <Tempelan format="strip" berubah={naik} />
-        <Tempelan format="tunggal" berubah={naik} />
+        <Tempelan format="strip" />
+        <Tempelan format="tunggal" />
       </section>
       <section className="contoh" aria-label="Contoh hasil">
         <Lembar format="strip" bingkai={strip} keterangan="Contoh strip dengan bingkai ini" />

@@ -1,6 +1,7 @@
 import type { Format } from '../lib/db';
 import type { useKamera } from '../lib/kamera';
 import { BAWAAN, namaAplikasi, usePengaturan } from '../lib/pengaturan';
+import { useSamakan } from '../lib/samakan';
 import { useSinkron } from '../lib/sinkron';
 import { NAMA_FORMAT, useBingkai } from '../lib/tampilan';
 import { Cermin } from './Cermin';
@@ -26,6 +27,7 @@ function Pilihan({ format, siap, pilih }: { format: Format; siap: boolean; pilih
 export function Awal({ kamera, pilih }: Props) {
   const p = usePengaturan();
   const { sambungan } = useSinkron();
+  useSamakan();
   const siap = kamera.keadaan.status === 'siap';
   const nama = namaAplikasi(p);
   const judul = p.acara.trim() || nama;

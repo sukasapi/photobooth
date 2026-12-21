@@ -36,18 +36,27 @@ export const BAWAAN: Pengaturan = {
   hapusSetelahHari: 0,
 };
 
+/** Terikat pada perangkatnya: kamera, printer, dan ruang simpan di laptop belum tentu ada di tablet. */
+const MILIK_PERANGKAT = ['sumberKamera', 'idKamera', 'printer', 'kertas', 'tepiMm', 'hapusSetelahHari'] as const;
+export type PengaturanBersama = Omit<Pengaturan, (typeof MILIK_PERANGKAT)[number]>;
+const KUNCI_BERSAMA = (Object.keys(BAWAAN) as (keyof Pengaturan)[]).filter(
+  (k): k is keyof PengaturanBersama => !(MILIK_PERANGKAT as readonly string[]).includes(k),
+);
+
 const KUNCI = 'pb_pengaturan';
+const KUNCI_TANDA = 'pb_atur_berubah';
 const pendengar = new Set<() => void>();
 let isi = muat();
 
+/** Mengambil nilai yang jenisnya cocok saja, sisanya memakai dasar. */
+function saring(sumber: Record<string, unknown>, dasar: Pengaturan, kunci = Object.keys(BAWAAN) as (keyof Pengaturan)[]): Pengaturan {
+  const cocok = kunci.filter((k) => typeof sumber[k] === typeof BAWAAN[k]).map((k) => [k, sumber[k]]);
+  return { ...dasar, ...Object.fromEntries(cocok) };
+}
+
 function muat(): Pengaturan {
   try {
-    const tersimpan = JSON.parse(localStorage.getItem(KUNCI) ?? '{}') as Record<string, unknown>;
-    const hasil: Record<string, unknown> = { ...BAWAAN };
-    for (const [k, bawaan] of Object.entries(BAWAAN)) {
-      if (typeof tersimpan[k] === typeof bawaan) hasil[k] = tersimpan[k];
-    }
-    return hasil as unknown as Pengaturan;
+    return saring(JSON.parse(localStorage.getItem(KUNCI) ?? '{}') as Record<string, unknown>, BAWAAN);
   } catch {
     return { ...BAWAAN };
   }
@@ -56,10 +65,37 @@ function muat(): Pengaturan {
 export const pengaturan = () => isi;
 export const namaAplikasi = (p: Pengaturan) => p.namaAplikasi.trim() || BAWAAN.namaAplikasi;
 
-export function ubahPengaturan(perubahan: Partial<Pengaturan>) {
-  isi = { ...isi, ...perubahan };
+export const pengaturanBersama = (p: Pengaturan) => Object.fromEntries(KUNCI_BERSAMA.map((k) => [k, p[k]])) as unknown as PengaturanBersama;
+
+function simpan(baru: Pengaturan) {
+  isi = baru;
   localStorage.setItem(KUNCI, JSON.stringify(isi));
   pendengar.forEach((p) => p());
+}
+
+export function ubahPengaturan(perubahan: Partial<Pengaturan>) {
+  const berubah = KUNCI_BERSAMA.some((k) => k in perubahan && perubahan[k] !== isi[k]);
+  simpan({ ...isi, ...perubahan });
+  if (berubah) tandaiBerubah();
+}
+
+/** Memakai pengaturan dari browser lain. Pengaturan milik perangkat ini tidak disentuh. */
+export const terapkanPengaturan = (dariDrive: object) => simpan(saring(dariDrive as Record<string, unknown>, isi, KUNCI_BERSAMA));
+
+const pendengarUbah = new Set<() => void>();
+export const saatBerubah = (f: () => void) => {
+  pendengarUbah.add(f);
+  return () => pendengarUbah.delete(f);
+};
+
+/** Tanda bahwa ada perubahan yang belum dikirim ke Drive. Nilainya baru di setiap perubahan. */
+export const tandaBerubah = () => localStorage.getItem(KUNCI_TANDA) ?? '';
+export function tandaiBerubah() {
+  localStorage.setItem(KUNCI_TANDA, crypto.randomUUID());
+  pendengarUbah.forEach((f) => f());
+}
+export function bersihkanTanda(tanda: string) {
+  if (tandaBerubah() === tanda) localStorage.setItem(KUNCI_TANDA, '');
 }
 
 if (typeof window !== 'undefined') {

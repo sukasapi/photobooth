@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { pindah } from '../lib/rute';
 import { bukaKunci, kunciLagi, sedangTerbuka } from '../lib/pin';
+import { useSamakan } from '../lib/samakan';
 import { Acara } from './Acara';
+import { Bentrok } from './Bentrok';
 import { Cetak } from './Cetak';
 import { Drive } from './Drive';
 import { Foto } from './Foto';
@@ -23,6 +25,7 @@ const bagianDariAlamat = () => BAGIAN.find((b) => `#${b.id}` === location.hash) 
 export function HalamanPengaturan() {
   const [terbuka, setTerbuka] = useState(sedangTerbuka);
   const [aktif, setAktif] = useState<(typeof BAGIAN)[number]>(bagianDariAlamat);
+  useSamakan();
 
   useEffect(() => {
     if (!terbuka) return;
@@ -72,6 +75,7 @@ export function HalamanPengaturan() {
         ))}
       </nav>
       <main className="atur-isi">
+        <Bentrok />
         <aktif.Isi />
       </main>
     </div>
