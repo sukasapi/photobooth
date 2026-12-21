@@ -41,7 +41,7 @@ export function Awal({ kamera, pilih }: Props) {
         </div>
         <p className="catatan">
           {sambungan === 'tersambung'
-            ? 'Foto disimpan di perangkat ini dan di Google Drive penyelenggara. Siapa pun yang punya QR-nya bisa membuka foto.'
+            ? 'Foto disimpan di perangkat ini dan di Google Drive penyelenggara. Siapa pun yang punya kode QR bisa membukanya.'
             : 'Foto disimpan di perangkat ini.'}
         </p>
       </section>

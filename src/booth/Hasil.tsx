@@ -56,7 +56,7 @@ export function Hasil({ id, format, berkas, tersimpan, selesai }: Props) {
   };
 
   const pesan = pesanQr(foto, sinkron);
-  const pakaiQr = tersimpan && foto?.driveId && sinkron.sambungan === 'tersambung';
+  const pakaiQr = tersimpan && foto?.driveId && (foto.status === 'terunggah' || sinkron.sambungan === 'tersambung');
   return (
     <main className={`booth hasil hasil-${format}`}>
       <section className="hasil-lembar">

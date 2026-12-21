@@ -173,6 +173,20 @@ describe('sinkronisasi ke Drive', () => {
   });
 });
 
+it('melepas ID file lama ketika akun Google diganti', async () => {
+  const { db, sinkron, tambah } = await siapkan();
+  await sinkron.periksaSambungan();
+  await tambah('a', { driveId: 'id-akun-lama' });
+  await tambah('b', { driveId: 'id-sudah-terunggah', status: 'terunggah' });
+  aturan = (p) => (p.url.includes('/about') ? json({ user: { emailAddress: 'lain@example.com' }, storageQuota: { usage: '1' } }) : undefined);
+  await sinkron.periksaSambungan();
+  await sinkron.picuSinkron();
+  const a = (await db.ambilFoto('a'))!;
+  expect(a.status).toBe('terunggah');
+  expect(a.driveId).not.toBe('id-akun-lama');
+  expect((await db.ambilFoto('b'))!.driveId).toBe('id-sudah-terunggah');
+});
+
 describe('hapus otomatis', () => {
   const lama = Date.now() - 40 * 86_400_000;
 

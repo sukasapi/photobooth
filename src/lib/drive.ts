@@ -1,4 +1,4 @@
-import { perbarui, tulis } from './db';
+import { fotoBerstatus, perbarui, tulis, ubahFoto } from './db';
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UNGGAH = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
@@ -87,7 +87,10 @@ export async function akunDrive(): Promise<AkunDrive> {
   const email: string = d.user?.emailAddress ?? '';
   // ID file dan folder terikat pada akun. Ganti akun berarti stok lama tidak berlaku.
   const berganti = await perbarui<string, boolean>('akunDrive', (lama) => ({ baru: email, hasil: lama !== email }));
-  if (berganti) await Promise.all([tulis('idDrive', undefined), tulis('folderDrive', undefined)]);
+  if (berganti) {
+    await Promise.all([tulis('idDrive', undefined), tulis('folderDrive', undefined)]);
+    for (const f of await fotoBerstatus('menunggu')) await ubahFoto(f.id, { driveId: undefined, diDrive: false });
+  }
   return { email, terpakai: Number(d.storageQuota?.usage ?? 0), batas: d.storageQuota?.limit ? Number(d.storageQuota.limit) : null };
 }
 
