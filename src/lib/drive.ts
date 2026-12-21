@@ -4,6 +4,9 @@ const API = 'https://www.googleapis.com/drive/v3';
 const UNGGAH = 'https://www.googleapis.com/upload/drive/v3/files';
 // Google membatasi unggahan multipart di 5 MB.
 const BATAS_MULTIPART = 4_500_000;
+const BATAS_WAKTU = 60_000;
+// Gambar bingkai bisa belasan MB, sedangkan internet di lokasi acara sering lambat.
+const BATAS_WAKTU_BESAR = 10 * 60_000;
 const STOK_ID = 20;
 
 export type KodeGalat = 'jaringan' | 'belum_tersambung' | 'dicabut' | 'penuh' | 'izin_publik' | 'id_ditolak' | 'folder_hilang' | 'lain';
@@ -20,9 +23,9 @@ export class GalatDrive extends Error {
 let token: { nilai: string; sampai: number } | null = null;
 export const lupakanToken = () => (token = null);
 
-async function ambil(url: string, init?: RequestInit) {
+async function ambil(url: string, init?: RequestInit, batas = BATAS_WAKTU) {
   try {
-    return await fetch(url, { ...init, signal: AbortSignal.timeout(60_000) });
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(batas) });
   } catch {
     throw new GalatDrive('jaringan', 'Tidak ada sambungan internet.');
   }
@@ -53,11 +56,11 @@ async function ambilToken() {
   throw new GalatDrive('jaringan', 'Google tidak menjawab.');
 }
 
-async function google(url: string, init: RequestInit = {}, ulang = true): Promise<Response> {
-  const r = await ambil(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${await ambilToken()}` } });
+async function google(url: string, init: RequestInit = {}, batas = BATAS_WAKTU, ulang = true): Promise<Response> {
+  const r = await ambil(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${await ambilToken()}` } }, batas);
   if (r.status === 401 && ulang) {
     lupakanToken();
-    return google(url, init, false);
+    return google(url, init, batas, false);
   }
   return r;
 }
@@ -180,10 +183,12 @@ export async function cariPengaturan(idDikenal?: string): Promise<BerkasPengatur
 }
 
 export async function isiBerkas(id: string): Promise<Blob> {
-  const r = await google(`${API}/files/${id}?alt=media`);
+  const r = await google(`${API}/files/${id}?alt=media`, {}, BATAS_WAKTU_BESAR);
   if (r.status === 404) throw new GalatDrive('id_ditolak', 'File tidak ada lagi di Drive.');
   if (!r.ok) throw await galatDari(r);
-  return r.blob();
+  return r.blob().catch(() => {
+    throw new GalatDrive('jaringan', 'Unduhan dari Google Drive terputus.');
+  });
 }
 
 /** Membuat file baru, atau menimpa file yang ID-nya diberikan. File ini tidak dibagikan ke siapa pun. */
@@ -192,12 +197,12 @@ export async function simpanBerkas(id: string | undefined, meta: object, isi: Bl
   const method = id ? 'PATCH' : 'POST';
   let r: Response;
   if (isi.size <= BATAS_MULTIPART) {
-    r = await google(`${alamat}?uploadType=multipart&fields=id`, multipart(method, meta, isi));
+    r = await google(`${alamat}?uploadType=multipart&fields=id`, multipart(method, meta, isi), BATAS_WAKTU_BESAR);
   } else {
     r = await google(`${alamat}?uploadType=resumable&fields=id`, { ...kirimJson(meta), method });
     const sesi = r.headers.get('Location');
     if (r.ok && !sesi) throw new GalatDrive('lain', 'Google tidak memberi alamat unggahan.');
-    if (sesi) r = await ambil(sesi, { method: 'PUT', body: isi });
+    if (sesi) r = await ambil(sesi, { method: 'PUT', body: isi }, BATAS_WAKTU_BESAR);
   }
   if (!r.ok) throw await galatDari(r);
   return (await r.json()).id;

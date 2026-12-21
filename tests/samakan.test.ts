@@ -32,7 +32,17 @@ async function google(url: string, init: RequestInit = {}): Promise<Response> {
   if (url === '/api/drive/token') return json({ token: 't', berlaku: 3600 });
   if (url.includes('/about')) return json({ user: { emailAddress: email }, storageQuota: { usage: '1' } });
   if (url.includes('generateIds')) return json({ ids: ['a', 'b'] });
+  if (url.startsWith('https://sesi/')) {
+    const kunci = url.slice(13);
+    drive.get(kunci)!.isi = init.body as Blob;
+    return json({ id: kunci });
+  }
   const id = url.match(/\/files\/([^/?]+)/)?.[1];
+  if (url.includes('uploadType=resumable')) {
+    const kunci = id ?? `berkas-${++nomor}`;
+    drive.set(kunci, { meta: JSON.parse(String(init.body)), isi: new Blob([]), dibuang: false, urutan: ++nomor });
+    return new Response('', { headers: { Location: `https://sesi/${kunci}` } });
+  }
   if (url.includes('/upload/')) {
     const { meta, isi } = await pecah(init.body as Blob, (init.headers as Record<string, string>)['Content-Type']!);
     const kunci = id ?? `berkas-${++nomor}`;
@@ -231,9 +241,35 @@ describe('pengaturan di beberapa browser', () => {
     };
     await a.samakan();
     expect(drive.size).toBe(0);
+    expect(a.status()).toBe('tertunda');
     cegat = () => undefined;
     await a.samakan();
     expect(await [...drive.values()][0]!.isi.text()).toContain('Offline');
+  });
+
+  it('gambar bingkai di atas 5 MB sampai utuh ke browser lain', async () => {
+    const besar = 'x'.repeat(6_000_000);
+    const a = await browserBaru()();
+    await a.pasangBingkai(besar);
+    const alamat: string[] = [];
+    cegat = (url) => void alamat.push(url);
+    await a.samakan();
+    expect(alamat.filter((u) => u.includes('uploadType=resumable'))).toHaveLength(1);
+    const b = await browserBaru()();
+    await b.samakan();
+    expect((await b.bingkai()) === besar).toBe(true);
+  });
+
+  it('izin Google yang dicabut membuat browser meminta disambungkan lagi', async () => {
+    const buka = browserBaru();
+    const a = await buka();
+    a.ubah({ acara: 'X' });
+    const { lupakanToken } = await import('../src/lib/drive');
+    const { keadaanSinkron } = await import('../src/lib/sinkron');
+    lupakanToken();
+    cegat = (url) => (url === '/api/drive/token' ? json({ kode: 'dicabut' }, 401) : undefined);
+    await a.samakan();
+    expect(keadaanSinkron().sambungan).toBe('dicabut');
   });
 
   it('berganti akun Google tidak menimpa pengaturan di browser ini diam-diam', async () => {

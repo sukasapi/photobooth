@@ -68,7 +68,7 @@ export async function periksaSambungan() {
   }
 }
 
-function tangani(e: unknown): GalatDrive {
+export function tangani(e: unknown): GalatDrive {
   const g = e instanceof GalatDrive ? e : new GalatDrive('lain', e instanceof Error ? e.message : 'Kesalahan tidak dikenal');
   if (g.kode === 'jaringan') atur({ online: navigator.onLine });
   else if (g.kode === 'dicabut' || g.kode === 'belum_tersambung') atur({ sambungan: g.kode, akun: undefined });

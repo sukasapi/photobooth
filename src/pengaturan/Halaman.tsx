@@ -3,12 +3,12 @@ import { pindah } from '../lib/rute';
 import { bukaKunci, kunciLagi, sedangTerbuka } from '../lib/pin';
 import { useSamakan } from '../lib/samakan';
 import { Acara } from './Acara';
-import { Bentrok } from './Bentrok';
 import { Cetak } from './Cetak';
 import { Drive } from './Drive';
 import { Foto } from './Foto';
 import { Kamera } from './Kamera';
 import { Kunci } from './Kunci';
+import { Pemberitahuan, TempatSimpan } from './Pemberitahuan';
 import { Umum } from './Umum';
 
 const BAGIAN = [
@@ -57,7 +57,10 @@ export function HalamanPengaturan() {
   return (
     <div className="atur">
       <header className="atur-kepala">
-        <h1>Pengaturan</h1>
+        <div>
+          <h1>Pengaturan</h1>
+          <TempatSimpan />
+        </div>
         <div className="baris-tombol">
           <button className="tombol tombol-garis" onClick={() => bukaBooth(true)}>
             Booth layar penuh
@@ -75,7 +78,7 @@ export function HalamanPengaturan() {
         ))}
       </nav>
       <main className="atur-isi">
-        <Bentrok />
+        <Pemberitahuan diBagianDrive={aktif.id === 'drive'} />
         <aktif.Isi />
       </main>
     </div>

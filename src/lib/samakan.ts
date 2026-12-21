@@ -11,7 +11,7 @@ import {
   terapkanPengaturan,
   type PengaturanBersama,
 } from './pengaturan';
-import { keadaanSinkron, useSinkron } from './sinkron';
+import { keadaanSinkron, tangani, useSinkron } from './sinkron';
 import { gantiTempelan, kunciTempelan } from './tampilan';
 
 const CATATAN = 'pb_atur_drive';
@@ -33,7 +33,7 @@ interface Catatan {
 }
 
 export interface KeadaanSamakan {
-  status: 'belum' | 'bekerja' | 'sama' | 'bentrok' | 'gagal';
+  status: 'belum' | 'bekerja' | 'sama' | 'bentrok' | 'tertunda' | 'gagal';
   acaraDrive?: string;
   galat?: string;
 }
@@ -179,13 +179,17 @@ export async function samakanPengaturan(pilih?: 'drive' | 'sini') {
   const akun = keadaanSinkron().akun?.email;
   if (!akun || !navigator.onLine) return;
   await navigator.locks.request('photobooth-atur', { mode: 'exclusive' }, async () => {
-    const sebelum = keadaan;
     try {
       await putaran(akun, pilih);
     } catch (e) {
-      const sementara = e instanceof GalatDrive && ['jaringan', 'belum_tersambung', 'dicabut'].includes(e.kode);
-      if (!sementara) console.error('Pengaturan gagal disamakan', e);
-      atur(sementara ? sebelum : { status: 'gagal', galat: e instanceof Error ? e.message : 'Kesalahan tidak dikenal' });
+      const kode = e instanceof GalatDrive ? e.kode : 'lain';
+      if (kode === 'dicabut' || kode === 'belum_tersambung') {
+        tangani(e);
+        return atur({ status: 'belum' });
+      }
+      if (kode === 'jaringan') return atur({ status: 'tertunda', galat: 'Google Drive belum terjangkau. Dicoba lagi otomatis setiap menit.' });
+      console.error('Pengaturan gagal disamakan', e);
+      atur({ status: 'gagal', galat: e instanceof Error ? e.message : 'Kesalahan tidak dikenal' });
     }
   });
 }

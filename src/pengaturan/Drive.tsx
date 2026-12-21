@@ -18,6 +18,7 @@ const SAMAKAN = {
   bekerja: 'Menyamakan pengaturan...',
   sama: 'Browser ini sudah sama dengan Drive.',
   bentrok: 'Pilih dulu pengaturan yang mau dipakai, di bagian atas halaman ini.',
+  tertunda: 'Pengaturan belum bisa disamakan.',
   gagal: 'Pengaturan belum bisa disamakan.',
 };
 
@@ -109,9 +110,7 @@ export function Drive() {
               PIN tetap diatur di tiap perangkat.
             </p>
             {s.online && (
-              <p role="status" className={samakan.status === 'gagal' ? 'pesan-galat' : undefined}>
-                {SAMAKAN[samakan.status]} {samakan.galat}
-              </p>
+              <p role="status">{SAMAKAN[samakan.status]}</p>
             )}
           </div>
           <button className="tombol tombol-garis" onClick={() => setTanya(true)}>
