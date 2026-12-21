@@ -4,6 +4,8 @@ import type { Pengaturan } from './pengaturan';
 
 type AturanCetak = Pick<Pengaturan, 'kertas' | 'tepiMm'>;
 
+let bersihkanSebelumnya: (() => void) | undefined;
+
 export function gayaCetak({ kertas, tepiMm }: AturanCetak) {
   if (kertas === 'a4') {
     return `@page { size: A4; margin: 0 } #area-cetak { padding: 15mm 0 0 calc((210mm - 4in) / 2) } #area-cetak img { width: 4in; height: 6in }`;
@@ -20,6 +22,7 @@ export async function cetak(hasil: Blob, format: Format, aturan: AturanCetak) {
   const lembar = await keJpeg(lembarCetak(sumber, format), 0.95);
   sumber.close();
 
+  bersihkanSebelumnya?.();
   const alamat = URL.createObjectURL(lembar);
   const wadah = document.createElement('div');
   wadah.id = 'area-cetak';
@@ -32,13 +35,14 @@ export async function cetak(hasil: Blob, format: Format, aturan: AturanCetak) {
   gaya.textContent = gayaCetak(aturan);
   document.head.append(gaya);
   document.body.append(wadah);
-  await gambar.decode();
-
   const bersihkan = () => {
     wadah.remove();
     gaya.remove();
     URL.revokeObjectURL(alamat);
   };
+  bersihkanSebelumnya = bersihkan;
+  await gambar.decode();
+
   await new Promise<void>((selesai) => {
     let sudah = false;
     const tutup = () => {

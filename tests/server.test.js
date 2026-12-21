@@ -1,0 +1,114 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { callback, mulai, putus, status, token } from '../server/drive.js';
+
+const CAKUPAN = 'https://www.googleapis.com/auth/drive.file';
+const minta = (jalur, kuki = '', headers = {}) => new Request(`http://localhost:8107${jalur}`, { headers: { cookie: kuki, ...headers } });
+const jawabGoogle = (isi, kode = 200) => vi.fn(async () => new Response(JSON.stringify(isi), { status: kode }));
+const kukiDari = (r) => r.headers.getSetCookie().map((k) => k.split(';')[0]).join('; ');
+
+async function sambungkan() {
+  const awal = mulai(minta('/api/drive/mulai'));
+  const state = new URL(awal.headers.get('location')).searchParams.get('state');
+  vi.stubGlobal('fetch', jawabGoogle({ access_token: 'a', refresh_token: 'segar-rahasia', scope: CAKUPAN }));
+  return callback(minta(`/api/drive/callback?code=x&state=${state}`, kukiDari(awal)));
+}
+
+beforeEach(() => {
+  vi.stubEnv('GOOGLE_CLIENT_ID', 'id-uji');
+  vi.stubEnv('GOOGLE_CLIENT_SECRET', 'rahasia-uji');
+  vi.stubEnv('KUNCI_SESI', 'k'.repeat(40));
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('mulai', () => {
+  it('meminta hanya izin drive.file dengan refresh token', () => {
+    const u = new URL(mulai(minta('/api/drive/mulai')).headers.get('location'));
+    expect(u.host).toBe('accounts.google.com');
+    expect(u.searchParams.get('scope')).toBe(CAKUPAN);
+    expect(u.searchParams.get('access_type')).toBe('offline');
+    expect(u.searchParams.get('redirect_uri')).toBe('http://localhost:8107/api/drive/callback');
+  });
+
+  it('memakai https dan kuki Secure di belakang proxy Vercel', () => {
+    const r = mulai(minta('/api/drive/mulai', '', { 'x-forwarded-host': 'booth.vercel.app', 'x-forwarded-proto': 'https' }));
+    expect(new URL(r.headers.get('location')).searchParams.get('redirect_uri')).toBe('https://booth.vercel.app/api/drive/callback');
+    expect(r.headers.getSetCookie()[0]).toMatch(/HttpOnly; SameSite=Lax; .*Secure/);
+  });
+
+  it('menolak dengan jelas ketika Client ID atau kunci belum diisi', () => {
+    vi.stubEnv('KUNCI_SESI', 'pendek');
+    expect(mulai(minta('/api/drive/mulai')).headers.get('location')).toContain('drive=belum_dikonfigurasi');
+  });
+});
+
+describe('callback', () => {
+  it('menyimpan refresh token dalam bentuk tersandi', async () => {
+    const r = await sambungkan();
+    expect(r.headers.get('location')).toBe('http://localhost:8107/pengaturan?drive=tersambung#drive');
+    const kuki = kukiDari(r);
+    expect(kuki).toContain('pb_drive=');
+    expect(kuki).not.toContain('segar-rahasia');
+    expect((await status(minta('/api/drive/status', kuki)).json()).tersambung).toBe(true);
+  });
+
+  it('menolak state yang tidak cocok tanpa menghubungi Google', async () => {
+    const f = jawabGoogle({});
+    vi.stubGlobal('fetch', f);
+    const r = await callback(minta('/api/drive/callback?code=x&state=palsu', 'pb_state=asli1'));
+    expect(r.headers.get('location')).toContain('drive=sesi_kedaluwarsa');
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('mengenali izin Drive yang tidak dicentang', async () => {
+    const awal = mulai(minta('/api/drive/mulai'));
+    const state = new URL(awal.headers.get('location')).searchParams.get('state');
+    vi.stubGlobal('fetch', jawabGoogle({ refresh_token: 'x', scope: 'openid' }));
+    const r = await callback(minta(`/api/drive/callback?code=x&state=${state}`, kukiDari(awal)));
+    expect(r.headers.get('location')).toContain('drive=izin_kurang');
+    expect(kukiDari(r)).not.toContain('pb_drive');
+  });
+});
+
+describe('token', () => {
+  it('menukar kuki dengan access token, dan tidak membocorkan refresh token', async () => {
+    const kuki = kukiDari(await sambungkan());
+    vi.stubGlobal('fetch', jawabGoogle({ access_token: 'akses', expires_in: 3599 }));
+    const r = await token(minta('/api/drive/token', kuki));
+    expect(await r.json()).toEqual({ token: 'akses', berlaku: 3599 });
+    expect(r.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('menolak kuki yang diubah', async () => {
+    const kuki = kukiDari(await sambungkan()).replace(/pb_drive=./, (k) => k.slice(0, -1) + (k.endsWith('A') ? 'B' : 'A'));
+    expect((await token(minta('/api/drive/token', kuki))).status).toBe(401);
+  });
+
+  it('menghapus kuki ketika Google mencabut izin', async () => {
+    const kuki = kukiDari(await sambungkan());
+    vi.stubGlobal('fetch', jawabGoogle({ error: 'invalid_grant' }, 400));
+    const r = await token(minta('/api/drive/token', kuki));
+    expect(r.status).toBe(401);
+    expect(await r.json()).toEqual({ kode: 'dicabut' });
+    expect(r.headers.getSetCookie()[0]).toContain('Max-Age=0');
+  });
+
+  it('mempertahankan kuki ketika Google hanya tidak bisa dihubungi', async () => {
+    const kuki = kukiDari(await sambungkan());
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('putus'))));
+    const r = await token(minta('/api/drive/token', kuki));
+    expect(r.status).toBe(502);
+    expect(r.headers.getSetCookie()).toEqual([]);
+  });
+});
+
+it('putus mencabut izin di Google dan menghapus kuki', async () => {
+  const kuki = kukiDari(await sambungkan());
+  const f = jawabGoogle({});
+  vi.stubGlobal('fetch', f);
+  const r = await putus(minta('/api/drive/putus', kuki));
+  expect(String(f.mock.calls[0][1].body)).toBe('token=segar-rahasia');
+  expect(r.headers.getSetCookie()[0]).toContain('Max-Age=0');
+});

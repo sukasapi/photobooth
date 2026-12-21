@@ -1,0 +1,119 @@
+import { useEffect, useState } from 'react';
+import { putuskanDrive } from '../lib/drive';
+import { periksaSambungan, picuSinkron, useSinkron } from '../lib/sinkron';
+import { teksUkuran } from '../lib/tampilan';
+import { Dialog } from './Dialog';
+
+const HASIL: Record<string, string> = {
+  ditolak: 'Izin Google dibatalkan, jadi Drive belum tersambung.',
+  izin_kurang: 'Centang izin akses file Google Drive di halaman Google, lalu sambungkan lagi.',
+  sesi_kedaluwarsa: 'Halaman izin terlalu lama terbuka. Sambungkan lagi.',
+  google_gagal: 'Google menolak sambungan. Periksa Client ID, Client Secret, dan alamat redirect.',
+  belum_dikonfigurasi: 'Client ID Google belum diisi di server.',
+};
+
+export function Drive() {
+  const s = useSinkron();
+  const [hasil] = useState(() => new URLSearchParams(location.search).get('drive') ?? '');
+  const [tanya, setTanya] = useState(false);
+  const [gagalPutus, setGagalPutus] = useState(false);
+
+  useEffect(() => {
+    if (location.search) history.replaceState(null, '', '/pengaturan#drive');
+    void periksaSambungan().then(() => picuSinkron(true));
+  }, []);
+
+  const putuskan = async () => {
+    setTanya(false);
+    setGagalPutus(false);
+    try {
+      await putuskanDrive();
+    } catch {
+      setGagalPutus(true);
+    }
+    await periksaSambungan();
+  };
+
+  return (
+    <section className="satu-kolom">
+      <h2>Google Drive</h2>
+      {HASIL[hasil] && s.sambungan !== 'tersambung' && (
+        <p className="pesan-galat" role="alert">
+          {HASIL[hasil]}
+        </p>
+      )}
+
+      {s.sambungan === 'memeriksa' && (
+        <p role="status">{s.online ? 'Memeriksa sambungan...' : 'Tidak ada internet. Sambungan diperiksa setelah online.'}</p>
+      )}
+
+      {s.sambungan === 'belum_dikonfigurasi' && (
+        <>
+          <p>Server ini belum punya Client ID Google. Isi dulu tiga nilai ini di berkas .env atau di pengaturan Vercel, lalu jalankan ulang:</p>
+          <ul className="daftar-kode">
+            <li>GOOGLE_CLIENT_ID</li>
+            <li>GOOGLE_CLIENT_SECRET</li>
+            <li>KUNCI_SESI</li>
+          </ul>
+        </>
+      )}
+
+      {(s.sambungan === 'belum_tersambung' || s.sambungan === 'dicabut') && (
+        <>
+          <p>
+            {s.sambungan === 'dicabut'
+              ? 'Google memutus sambungan ini. Foto baru tetap disimpan di perangkat dan diunggah setelah kamu menyambungkannya lagi.'
+              : 'Sambungkan akun Google tempat foto disimpan. Aplikasi hanya bisa melihat file yang dibuatnya sendiri.'}
+          </p>
+          <a className="tombol tombol-hijau" href="/api/drive/mulai">
+            Sambungkan Google Drive
+          </a>
+        </>
+      )}
+
+      {s.sambungan === 'tersambung' && (
+        <>
+          <dl className="rincian">
+            <dt>Akun</dt>
+            <dd>{s.akun?.email ?? (s.online ? 'Memuat...' : 'Terbaca setelah online')}</dd>
+            {s.akun && (
+              <>
+                <dt>Ruang terpakai</dt>
+                <dd className="angka">
+                  {s.akun.batas ? `${teksUkuran(s.akun.terpakai)} dari ${teksUkuran(s.akun.batas)}` : teksUkuran(s.akun.terpakai)}
+                </dd>
+              </>
+            )}
+            <dt>Internet</dt>
+            <dd>{s.online ? 'Tersambung' : 'Terputus, foto menunggu di perangkat'}</dd>
+          </dl>
+          {s.galat && (
+            <p className="pesan-galat" role="alert">
+              {s.galat}
+            </p>
+          )}
+          <button className="tombol tombol-garis" onClick={() => setTanya(true)}>
+            Putuskan akun ini
+          </button>
+          {gagalPutus && (
+            <p className="pesan-galat" role="alert">
+              Akun belum terputus karena server tidak menjawab. Coba lagi.
+            </p>
+          )}
+        </>
+      )}
+
+      {s.alamatCallback && s.sambungan !== 'tersambung' && (
+        <div className="isian">
+          <h3>Alamat redirect untuk Google Cloud</h3>
+          <p className="petunjuk">Salin persis ke Authorized redirect URIs.</p>
+          <code>{s.alamatCallback}</code>
+        </div>
+      )}
+
+      <Dialog buka={tanya} judul="Putuskan Google Drive?" tutup={() => setTanya(false)} aksi="Putuskan" jalankan={putuskan}>
+        Foto yang sudah di Drive tidak dihapus. Foto baru menunggu di perangkat sampai ada akun yang disambungkan.
+      </Dialog>
+    </section>
+  );
+}
