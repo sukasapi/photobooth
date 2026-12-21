@@ -180,15 +180,48 @@ select {
   gap: 0.75rem;
 }
 
+/* Layar mengisi sisa tinggi di atas footer, jadi tombolnya tidak terdorong keluar. */
+
+.aplikasi {
+  --kaki: 0px;
+  --layar: calc(100dvh - var(--kaki));
+}
+
+.ada-kaki {
+  --kaki: calc(2.25rem + env(safe-area-inset-bottom));
+}
+
+.kaki {
+  display: grid;
+  place-items: center;
+  min-height: var(--kaki);
+  padding: 0 var(--tepi) env(safe-area-inset-bottom);
+  color: var(--redup);
+  font-size: 0.85rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.kaki-booth {
+  color: var(--kabut);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 /* Booth: latar tirai bilik foto, kertas foto sebagai benda paling terang */
+
+.booth,
+.kaki-booth {
+  background: repeating-linear-gradient(90deg, var(--tirai) 0 44px, var(--lipatan) 60px, var(--tirai) 76px);
+}
 
 .booth {
   display: grid;
-  min-height: 100dvh;
+  min-height: var(--layar);
   gap: var(--tepi);
   padding: max(var(--tepi), env(safe-area-inset-top)) max(var(--tepi), env(safe-area-inset-right))
     max(var(--tepi), env(safe-area-inset-bottom)) max(var(--tepi), env(safe-area-inset-left));
-  background: repeating-linear-gradient(90deg, var(--tirai) 0 44px, var(--lipatan) 60px, var(--tirai) 76px);
   color: var(--krim);
   overflow: hidden;
   user-select: none;
@@ -286,6 +319,13 @@ select {
   overflow-wrap: anywhere;
 }
 
+.awal-merek {
+  margin-bottom: 0.35rem;
+  font-size: clamp(1rem, 2.4vmin, 1.35rem);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
 .awal-ajakan {
   font-size: clamp(1.05rem, 2.4vmin, 1.35rem);
 }
@@ -359,14 +399,14 @@ select {
 
 .ambil {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
-  height: 100dvh;
+  height: var(--layar);
 }
 
 .ambil-layar {
   position: relative;
   align-self: center;
   justify-self: center;
-  width: min(100%, calc((100dvh - 2 * var(--tepi)) * var(--rasio)));
+  width: min(100%, calc((var(--layar) - 2 * var(--tepi)) * var(--rasio)));
   aspect-ratio: var(--rasio);
 }
 
@@ -400,7 +440,7 @@ select {
 }
 
 .ambil-samping .lembar-strip {
-  height: min(calc(100dvh - 2 * var(--tepi) - 8.5rem), 46rem);
+  height: min(calc(var(--layar) - 2 * var(--tepi) - 8.5rem), 46rem);
   width: auto;
 }
 
@@ -442,7 +482,7 @@ select {
 }
 
 .hasil .lembar-strip {
-  height: calc(100dvh - 2 * var(--tepi));
+  height: calc(var(--layar) - 2 * var(--tepi));
   max-height: 62rem;
   width: auto;
 }
@@ -601,7 +641,7 @@ select {
 .kunci {
   display: grid;
   place-items: center;
-  min-height: 100dvh;
+  min-height: var(--layar);
   padding: 1.25rem;
 }
 
@@ -621,7 +661,7 @@ select {
   grid-template: auto 1fr / 13rem minmax(0, 1fr);
   gap: 0 2.5rem;
   max-width: 80rem;
-  min-height: 100dvh;
+  min-height: var(--layar);
   margin: 0 auto;
   padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 4rem;
 }

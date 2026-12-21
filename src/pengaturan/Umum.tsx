@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ubahPengaturan, usePengaturan } from '../lib/pengaturan';
+import { BAWAAN, ubahPengaturan, usePengaturan } from '../lib/pengaturan';
 import { buatPin, pinSah } from '../lib/pin';
 
 export function Umum() {
@@ -18,6 +18,22 @@ export function Umum() {
   return (
     <section className="satu-kolom">
       <h2>Lainnya</h2>
+      <label className="isian" htmlFor="nama-aplikasi">
+        Nama aplikasi
+        <input
+          id="nama-aplikasi"
+          maxLength={40}
+          placeholder={BAWAAN.namaAplikasi}
+          value={p.namaAplikasi}
+          onChange={(e) => ubahPengaturan({ namaAplikasi: e.target.value })}
+        />
+        <span className="petunjuk">Tampil di judul jendela dan di atas nama acara pada layar tamu.</span>
+      </label>
+      <label className="isian" htmlFor="footer">
+        Teks footer
+        <input id="footer" maxLength={60} value={p.footer} onChange={(e) => ubahPengaturan({ footer: e.target.value })} />
+        <span className="petunjuk">Tampil di bawah semua layar dan tidak tercetak di foto. Kosongkan untuk menyembunyikannya.</span>
+      </label>
       <label className="isian" htmlFor="kembali">
         Layar hasil kembali ke awal setelah
         <select id="kembali" value={p.detikKembali} onChange={(e) => ubahPengaturan({ detikKembali: Number(e.target.value) })}>

@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 export interface Pengaturan {
+  namaAplikasi: string;
+  footer: string;
   acara: string;
   teksKecil: string;
   pakaiTanggal: boolean;
@@ -17,6 +19,8 @@ export interface Pengaturan {
 }
 
 export const BAWAAN: Pengaturan = {
+  namaAplikasi: 'Photobooth',
+  footer: 'Photobooth oleh Karya Cipta Gembira',
   acara: 'Photobooth',
   teksKecil: '',
   pakaiTanggal: true,
@@ -50,6 +54,7 @@ function muat(): Pengaturan {
 }
 
 export const pengaturan = () => isi;
+export const namaAplikasi = (p: Pengaturan) => p.namaAplikasi.trim() || BAWAAN.namaAplikasi;
 
 export function ubahPengaturan(perubahan: Partial<Pengaturan>) {
   isi = { ...isi, ...perubahan };

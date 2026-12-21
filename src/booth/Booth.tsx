@@ -4,7 +4,7 @@ import { simpanFoto, type Foto, type Format } from '../lib/db';
 import { ambilIdStok } from '../lib/drive';
 import { salinKeFolder } from '../lib/folder';
 import { useKamera } from '../lib/kamera';
-import { usePengaturan } from '../lib/pengaturan';
+import { namaAplikasi, usePengaturan } from '../lib/pengaturan';
 import { kunciLagi } from '../lib/pin';
 import { kabariPerubahan, keadaanSinkron, picuSinkron } from '../lib/sinkron';
 import { siapkanBingkai } from '../lib/tampilan';
@@ -54,7 +54,7 @@ export function Booth() {
       const berkas = await keJpeg(kanvas);
       const rekaman: Foto = {
         id: crypto.randomUUID(),
-        acara: p.acara.trim() || 'Photobooth',
+        acara: p.acara.trim() || namaAplikasi(p),
         format,
         dibuat: Date.now(),
         mini: await keJpeg(perkecil(kanvas, 480), 0.8),

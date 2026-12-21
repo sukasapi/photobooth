@@ -1,6 +1,6 @@
 import type { Format } from '../lib/db';
 import type { useKamera } from '../lib/kamera';
-import { usePengaturan } from '../lib/pengaturan';
+import { BAWAAN, namaAplikasi, usePengaturan } from '../lib/pengaturan';
 import { useSinkron } from '../lib/sinkron';
 import { NAMA_FORMAT, useBingkai } from '../lib/tampilan';
 import { Cermin } from './Cermin';
@@ -27,13 +27,18 @@ export function Awal({ kamera, pilih }: Props) {
   const p = usePengaturan();
   const { sambungan } = useSinkron();
   const siap = kamera.keadaan.status === 'siap';
+  const nama = namaAplikasi(p);
+  const judul = p.acara.trim() || nama;
   return (
     <main className="booth awal">
       <section className="awal-cermin" aria-label="Pratinjau kamera">
         <Cermin {...kamera} cermin={p.cermin} />
       </section>
       <section className="awal-pilih">
-        <h1>{p.acara.trim() || 'Photobooth'}</h1>
+        <div>
+          {nama !== BAWAAN.namaAplikasi && nama !== judul && <p className="awal-merek">{nama}</p>}
+          <h1>{judul}</h1>
+        </div>
         <p className="awal-ajakan">Pilih bentuk fotonya. Hitung mundur langsung berjalan.</p>
         <div className="pilihan-daftar">
           <Pilihan format="strip" siap={siap} pilih={pilih} />
