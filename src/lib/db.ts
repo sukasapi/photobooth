@@ -11,6 +11,7 @@ export interface Foto {
   status: StatusFoto;
   driveId?: string;
   diDrive?: boolean;
+  diFolder?: boolean;
   percobaan: number;
   cobaLagi: number;
   galat?: string;
@@ -108,6 +109,14 @@ export function daftarFoto(jumlah: number): Promise<Foto[]> {
       daftar.push(r.result.value);
       r.result.continue();
     };
+  });
+}
+
+/** Foto yang dibuat sejak waktu tertentu, yang terlama lebih dulu. */
+export function fotoSejak(ms: number): Promise<Foto[]> {
+  return transaksi(['foto'], 'readonly', (tx, hasil) => {
+    const r = tx.objectStore('foto').index('dibuat').getAll(IDBKeyRange.lowerBound(ms));
+    r.onsuccess = () => hasil(r.result);
   });
 }
 

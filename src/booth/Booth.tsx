@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { keJpeg, perkecil, susun } from '../lib/bingkai';
 import { simpanFoto, type Foto, type Format } from '../lib/db';
 import { ambilIdStok } from '../lib/drive';
+import { salinKeFolder } from '../lib/folder';
 import { useKamera } from '../lib/kamera';
 import { usePengaturan } from '../lib/pengaturan';
 import { kunciLagi } from '../lib/pin';
@@ -69,6 +70,7 @@ export function Booth() {
         await simpanFoto(rekaman, berkas);
         kabariPerubahan();
         void picuSinkron();
+        void salinKeFolder();
       } catch (e) {
         console.error('Foto gagal disimpan', e);
         tersimpan = false;

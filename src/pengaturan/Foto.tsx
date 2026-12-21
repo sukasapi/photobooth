@@ -7,6 +7,7 @@ import { ubahPengaturan, usePengaturan } from '../lib/pengaturan';
 import { bersihkanFotoLama, kabariPerubahan, picuSinkron, useSinkron } from '../lib/sinkron';
 import { NAMA_FORMAT, namaBerkas, teksUkuran, teksWaktu, unduh, useAlamat } from '../lib/tampilan';
 import { Dialog } from './Dialog';
+import { FolderSimpan } from './FolderSimpan';
 
 const PER_HALAMAN = 24;
 
@@ -124,6 +125,8 @@ export function Foto() {
         )}
       </p>
 
+      <FolderSimpan />
+
       <label className="isian isian-pendek" htmlFor="hapus-otomatis">
         Hapus otomatis dari perangkat
         <select
@@ -141,7 +144,7 @@ export function Foto() {
             </option>
           ))}
         </select>
-        <span className="petunjuk">Hanya foto yang sudah di Drive. Salinan di Drive tidak ikut dihapus.</span>
+        <span className="petunjuk">Hanya foto yang sudah di Drive. Salinan di Drive dan di folder tidak ikut dihapus.</span>
       </label>
 
       {galat && (
@@ -173,7 +176,9 @@ export function Foto() {
       >
         {tanya?.foto.status === 'terunggah'
           ? 'Foto hilang dari perangkat ini. Salinan di Google Drive tetap ada.'
-          : 'Foto ini belum ada di Google Drive, jadi akan hilang selamanya.'}
+          : tanya?.foto.diFolder
+            ? 'Foto hilang dari perangkat ini dan tidak diunggah ke Google Drive. Salinan di folder tetap ada.'
+            : 'Foto ini belum ada di Google Drive, jadi akan hilang selamanya.'}
       </Dialog>
       <Dialog buka={tanya?.jenis === 'qr'} judul="QR foto" tutup={() => setTanya(null)}>
         {tanya?.foto.driveId && (

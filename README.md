@@ -61,6 +61,15 @@ Yang perlu diketahui:
 - Akun Google Workspace sering melarang tautan publik. Pakai akun Google pribadi.
 - Mengganti `KUNCI_SESI` memutus sambungan Drive di semua perangkat.
 
+## Menyimpan ke folder pilihan
+
+Di `/pengaturan#foto`, ketuk **Pilih folder**. Setiap foto baru lalu disalin otomatis ke folder itu, di dalam subfolder sesuai nama acara. Google Drive tidak wajib tersambung.
+
+- Butuh Chrome atau Edge versi terbaru. Safari, iPad, dan Firefox tidak bisa.
+- Browser hanya menampilkan nama folder, bukan path lengkapnya. Chrome juga menolak folder sistem seperti `C:\` atau Windows, jadi buat folder khusus untuk foto.
+- Foto yang sudah ada sebelum folder dipilih tidak ikut disalin. Ambil lewat tombol **Unduh**.
+- Izin folder bisa diminta lagi setelah browser ditutup. Selama belum diizinkan, foto menunggu di perangkat dan disalin setelah tombol **Izinkan folder** diketuk.
+
 ## Kamera Canon EOS M10
 
 Statusnya uji coba. M10 terdaftar di libgphoto2 dengan dukungan jepret dan live preview, tetapi aplikasi ini belum pernah diuji dengan kamera aslinya. Pustaka browsernya, [web-gphoto2](https://github.com/GoogleChromeLabs/web-gphoto2), sudah diarsipkan pembuatnya.
@@ -86,7 +95,9 @@ Kalau Canon terputus saat acara, layar booth menawarkan pindah ke kamera perangk
 1. Buka booth sekali saat ada internet, supaya berkasnya tersimpan untuk dipakai offline.
 2. Ambil satu foto, scan QR-nya dengan HP lain, lalu cetak satu lembar.
 3. Isi nama acara. Setiap nama acara mendapat folder sendiri di Drive.
-4. Colokkan daya tablet dan pakai mode kiosk atau screen pinning supaya tamu tidak keluar dari booth.
+4. Kalau memakai folder pilihan, buka `/pengaturan#foto` dan pastikan izinnya masih berlaku.
+5. Pasang kamera atau tablet mendatar. Bidang foto strip 4:3 dan foto tunggal 7:4, jadi backdrop mendatar pas untuk keduanya.
+6. Colokkan daya tablet dan pakai mode kiosk atau screen pinning supaya tamu tidak keluar dari booth.
 
 Jangan menghapus data situs di Chrome sebelum `/pengaturan#foto` menunjukkan 0 foto belum di Drive. Foto yang belum terunggah hanya ada di sana.
 
