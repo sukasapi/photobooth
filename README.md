@@ -36,21 +36,22 @@ Pengaturan, PIN, foto, dan sambungan Drive tersimpan per perangkat dan per alama
 
 ## Menyambungkan Google Drive
 
-Dilakukan sekali di [Google Cloud Console](https://console.cloud.google.com/).
+Dilakukan sekali, dengan akun Google yang Drive-nya dipakai menyimpan foto. Aplikasi mode Personal hanya bisa disambungkan oleh akun pembuatnya, tidak perlu verifikasi Google, dan sambungannya tidak putus tiap 7 hari.
 
-1. Buat project, lalu aktifkan **Google Drive API**.
-2. Di **Google Auth Platform**, isi nama aplikasi dan email. Pilih audience **External**.
-3. Di bagian scope, tambahkan `https://www.googleapis.com/auth/drive.file`. Izin ini hanya memberi akses ke file yang dibuat aplikasi.
-4. Klik **Publish app** sampai statusnya **In production**. Kalau tetap **Testing**, sambungan putus setiap 7 hari.
-5. Buat **OAuth client ID** jenis **Web application**. Isi Authorized redirect URIs dengan alamat yang tampil di `/pengaturan#drive`:
+1. Buka [halaman mode Personal](https://console.cloud.google.com/auth/overview/personal) di Google Cloud. Biarkan membuat project baru, lalu pilih jenis **Web application**.
+2. Isi Authorized redirect URIs dengan alamat yang tampil di `/pengaturan#drive`:
    - `http://localhost:8107/api/drive/callback`
-   - `https://NAMA-PROYEK.vercel.app/api/drive/callback`
-6. Salin `.env.example` menjadi `.env` dan isi nilainya. Di Vercel, isi nama yang sama di Settings > Environment Variables.
+   - `https://NAMA-PROYEK.vercel.app/api/drive/callback` (bisa ditambahkan belakangan)
+3. Klik **Continue**, lalu simpan Client ID dan Client secret. Client secret hanya ditampilkan sekali.
+4. Pilih project yang sama, lalu aktifkan [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com).
+5. Salin `.env.example` menjadi `.env` dan isi nilainya. Di Vercel, isi nama yang sama di Settings > Environment Variables.
+
+Kalau akun penyimpan foto berbeda dengan akun pembuat project, pakai audience **External** dan klik **Publish app** sampai statusnya **In production**.
 
 | Nama | Isi |
 |------|-----|
-| `GOOGLE_CLIENT_ID` | Client ID dari langkah 5 |
-| `GOOGLE_CLIENT_SECRET` | Client secret dari langkah 5 |
+| `GOOGLE_CLIENT_ID` | Client ID dari langkah 3 |
+| `GOOGLE_CLIENT_SECRET` | Client secret dari langkah 3 |
 | `KUNCI_SESI` | Teks acak minimal 32 karakter. Buat dengan `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 
 Jalankan ulang server, buka `/pengaturan#drive`, lalu ketuk **Sambungkan Google Drive**.
@@ -60,6 +61,12 @@ Yang perlu diketahui:
 - Setiap foto bisa dibuka siapa pun yang punya tautannya. Folder acaranya tidak dibagikan, jadi tamu tidak bisa melihat foto tamu lain.
 - Akun Google Workspace sering melarang tautan publik. Pakai akun Google pribadi.
 - Mengganti `KUNCI_SESI` memutus sambungan Drive di semua perangkat.
+
+## Bingkai dan nama aplikasi
+
+Nama acara, warna kertas, dan gambar bingkai diatur di `/pengaturan#acara`. Nama aplikasi diatur di `/pengaturan#umum`, tampil di judul jendela dan di atas nama acara pada layar tamu. Teks footer diatur di tempat yang sama, tampil di bawah semua layar, dan tidak tercetak di foto.
+
+Gambar bingkai berupa PNG dengan lubang transparan untuk foto: strip 900 x 2700 piksel dengan 4 lubang bersusun ke bawah, foto tunggal 2700 x 1800 piksel dengan 1 lubang. Posisi foto mengikuti lubangnya. Kalau lubangnya tidak terbaca, foto memakai posisi standar dan halaman pengaturan memberi tahu saat gambar dipasang.
 
 ## Menyimpan ke folder pilihan
 
@@ -126,6 +133,6 @@ Ikon aplikasi masih sementara. Ganti `public/ikon.svg`, `ikon-192.png`, dan `iko
 ## Hasil pemeriksaan, 21 Desember 2026
 
 - `npm audit`: 0 kerentanan.
-- `npm test`: 37 tes lolos.
+- `npm test`: 52 tes lolos.
 - Alur tamu dan pengaturan dicoba di Chrome dengan kamera tiruan, pada 12 ukuran layar dari 390x844 sampai 1920x1080. Contoh tampilannya ada di `docs/screenshots`.
 - Google Drive dicoba dengan server tiruan, dan Canon dengan kamera simulasi. Akun Google, Canon EOS M10, printer, dan tablet yang asli belum dicoba.
