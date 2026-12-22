@@ -87,6 +87,82 @@ describe('sinkronisasi ke Drive', () => {
     expect(a!.driveId).not.toBe(b!.driveId);
   });
 
+  describe('sesi strip dan satu foto', () => {
+    const buatSesi = () => ke('/files?fields=id').filter((p) => p.badan.includes('"id":'));
+    /** Google menolak membuat file dengan ID yang sudah dipakai. */
+    const folderNyata = () => {
+      const ada = new Set<string>();
+      return (p: Panggilan) => {
+        if (!p.url.includes('/files?fields=id') || !p.badan.includes('"id":')) return undefined;
+        const { id } = JSON.parse(p.badan);
+        if (ada.has(id)) return galat(409, 'fileIdInUse');
+        ada.add(id);
+        return json({ id });
+      };
+    };
+
+    it('mengunggah keduanya ke satu folder sesi yang dibuka untuk link', async () => {
+      const { db, sinkron, tambah } = await siapkan();
+      aturan = folderNyata();
+      await tambah('s', { sesi: 'sesi-1' });
+      await tambah('t', { sesi: 'sesi-1', format: 'tunggal' });
+      await sinkron.picuSinkron();
+      const [s, t] = [(await db.ambilFoto('s'))!, (await db.ambilFoto('t'))!];
+      expect([s.status, t.status]).toEqual(['terunggah', 'terunggah']);
+      expect(s.folderSesi).toBeTruthy();
+      expect(t.folderSesi).toBe(s.folderSesi);
+      expect(s.folderSesi).not.toBe(s.driveId);
+      const folder = JSON.parse(buatSesi()[0]!.badan);
+      expect(folder).toMatchObject({ id: s.folderSesi, mimeType: 'application/vnd.google-apps.folder' });
+      expect(folder.parents).toHaveLength(1);
+      expect(folder.parents[0]).not.toBe(s.folderSesi);
+      for (const u of ke('/upload/')) expect(u.badan).toContain(`"parents":["${s.folderSesi}"]`);
+      expect(ke(`/files/${s.folderSesi}/permissions`)).toHaveLength(1);
+      expect(buatSesi()).toHaveLength(1);
+    });
+
+    it('memakai folder yang QR-nya sudah dipegang tamu', async () => {
+      const { db, sinkron, tambah, drive } = await siapkan();
+      await sinkron.periksaSambungan();
+      aturan = folderNyata();
+      await tambah('s', { sesi: 'sesi-1', folderSesi: 'qr-sesi' });
+      await tambah('t', { sesi: 'sesi-1', folderSesi: 'qr-sesi', format: 'tunggal' });
+      await sinkron.picuSinkron();
+      expect(buatSesi().map((p) => JSON.parse(p.badan).id)).toEqual(['qr-sesi']);
+      expect(drive.tautanQr((await db.ambilFoto('t'))!)).toBe('https://drive.google.com/drive/folders/qr-sesi');
+    });
+
+    it('meminta ID folder baru untuk kedua foto ketika Google menolak ID-nya', async () => {
+      const { db, sinkron, tambah } = await siapkan();
+      const nyata = folderNyata();
+      let tolak = true;
+      aturan = (p) => {
+        if (tolak && p.badan.includes('"id":"lama"')) return galat(400, 'invalid');
+        return nyata(p);
+      };
+      await sinkron.periksaSambungan();
+      await tambah('s', { sesi: 'sesi-1', folderSesi: 'lama' });
+      await tambah('t', { sesi: 'sesi-1', folderSesi: 'lama', format: 'tunggal' });
+      await sinkron.picuSinkron();
+      expect((await db.ambilFoto('s'))!.folderSesi).toBeUndefined();
+      tolak = false;
+      await sinkron.picuSinkron(true);
+      const [s, t] = [(await db.ambilFoto('s'))!, (await db.ambilFoto('t'))!];
+      expect([s.status, t.status]).toEqual(['terunggah', 'terunggah']);
+      expect(s.folderSesi).not.toBe('lama');
+      expect(t.folderSesi).toBe(s.folderSesi);
+    });
+  });
+
+  it('foto tanpa sesi tetap memakai QR filenya sendiri', async () => {
+    const { db, sinkron, tambah, drive } = await siapkan();
+    await tambah('a');
+    await sinkron.picuSinkron();
+    const a = (await db.ambilFoto('a'))!;
+    expect(drive.tautanQr(a)).toBe(`https://drive.google.com/file/d/${a.driveId}/view`);
+    expect(ke('/upload/')[0]!.badan).not.toContain(`"parents":["${a.driveId}"]`);
+  });
+
   it('menganggap 409 sebagai berhasil, karena unggahan sebelumnya sudah sampai', async () => {
     const { db, sinkron, tambah } = await siapkan();
     aturan = (p) => (p.url.includes('/upload/') ? galat(409, 'fileIdInUse') : undefined);

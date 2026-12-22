@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Qr } from '../booth/Qr';
 import { cetak } from '../lib/cetak';
 import { ambilBerkas, daftarFoto, hapusFoto, hitungFoto, ubahFoto, type Foto as DataFoto } from '../lib/db';
-import { tautanDrive } from '../lib/drive';
+import { tautanQr } from '../lib/drive';
 import { ubahPengaturan, usePengaturan } from '../lib/pengaturan';
 import { bersihkanFotoLama, kabariPerubahan, picuSinkron, useSinkron } from '../lib/sinkron';
 import { NAMA_FORMAT, namaBerkas, teksUkuran, teksWaktu, unduh, useAlamat } from '../lib/tampilan';
@@ -30,13 +30,14 @@ function Kartu({ foto, tanya, gagal }: { foto: DataFoto; tanya: (t: Tanya) => vo
 
   const cetakUlang = () =>
     denganBerkas(async (b) => {
-      await cetak(b, foto.format, p);
+      await cetak([{ berkas: b, format: foto.format }], p);
       await ubahFoto(foto.id, { dicetak: foto.dicetak + 1 });
       kabariPerubahan();
     });
 
   const status = foto.status === 'terunggah' ? 'Sudah di Drive' : foto.galat ? `Belum terunggah. ${foto.galat}` : 'Menunggu diunggah. QR muncul setelah foto ada di Drive.';
   const waktu = teksWaktu(foto.dibuat);
+  const tautan = foto.status === 'terunggah' ? tautanQr(foto) : undefined;
   return (
     <li className="kartu-foto">
       {mini && <img src={mini} alt={`${NAMA_FORMAT[foto.format]}, ${waktu}`} />}
@@ -46,15 +47,16 @@ function Kartu({ foto, tanya, gagal }: { foto: DataFoto; tanya: (t: Tanya) => vo
           {foto.acara}, <span className="angka">{teksUkuran(foto.ukuran)}</span>
         </span>
         <span className="petunjuk">{status}</span>
+        {foto.sesi && <span className="petunjuk">QR berisi strip dan satu foto dari sesi ini.</span>}
         {foto.dicetak > 0 && (
           <span className="petunjuk">
             Dikirim ke printer <span className="angka">{foto.dicetak}</span> kali
           </span>
         )}
       </div>
-      {foto.status === 'terunggah' && foto.driveId && (
+      {tautan && (
         <button className="qr-kecil" aria-label={`Perbesar QR, ${waktu}`} onClick={() => tanya({ jenis: 'qr', foto })}>
-          <Qr isi={tautanDrive(foto.driveId)} keterangan="" piksel={360} />
+          <Qr isi={tautan} keterangan="" piksel={360} />
           <span>Perbesar QR</span>
         </button>
       )}
@@ -98,6 +100,8 @@ export function Foto() {
       aktif = false;
     };
   }, [batas, s.versi]);
+
+  const tautanTanya = tanya ? tautanQr(tanya.foto) : undefined;
 
   const hapus = async (id: string) => {
     setTanya(null);
@@ -181,11 +185,11 @@ export function Foto() {
             ? 'Foto hilang dari perangkat ini dan tidak diunggah ke Google Drive. Salinan di folder tetap ada.'
             : 'Foto ini belum ada di Google Drive, jadi akan hilang selamanya.'}
       </Dialog>
-      <Dialog buka={tanya?.jenis === 'qr'} judul="QR foto" tutup={() => setTanya(null)}>
-        {tanya?.foto.driveId && (
+      <Dialog buka={tanya?.jenis === 'qr'} judul={tanya?.foto.sesi ? 'QR sesi foto' : 'QR foto'} tutup={() => setTanya(null)}>
+        {tautanTanya && (
           <>
-            <Qr isi={tautanDrive(tanya.foto.driveId)} keterangan="Kode QR menuju foto di Google Drive" />
-            <a className="tautan" href={tautanDrive(tanya.foto.driveId)} target="_blank" rel="noreferrer">
+            <Qr isi={tautanTanya} keterangan={tanya?.foto.sesi ? 'Kode QR menuju folder sesi di Google Drive' : 'Kode QR menuju foto di Google Drive'} />
+            <a className="tautan" href={tautanTanya} target="_blank" rel="noreferrer">
               Buka di Google Drive
             </a>
           </>

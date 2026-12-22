@@ -95,4 +95,9 @@ describe('gayaCetak', () => {
   it('mencetak ukuran asli 4x6 di atas A4', () => {
     expect(gayaCetak({ kertas: 'a4', tepiMm: 5 })).toMatch(/size: A4.*width: 4in; height: 6in/);
   });
+  it.each(['4x6', 'a4'] as const)('kertas %s: tiap lembar di halaman sendiri, tanpa halaman kosong di akhir', (kertas) => {
+    const gaya = gayaCetak({ kertas, tepiMm: 0 });
+    expect(gaya).toContain('.halaman-cetak { break-after: page }');
+    expect(gaya).toContain('.halaman-cetak:last-child { break-after: auto }');
+  });
 });

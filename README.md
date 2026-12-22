@@ -1,6 +1,6 @@
 # Photobooth
 
-Photobooth untuk acara pribadi. Berjalan di browser, di komputer maupun tablet. Tamu memilih strip 4 foto atau satu foto, lalu mencetak atau mengambil fotonya lewat QR menuju Google Drive.
+Photobooth untuk acara pribadi. Berjalan di browser, di komputer maupun tablet. Tamu langsung mendapat strip 4 foto dan satu foto sekaligus, atau memilih salah satunya, lalu mencetak atau mengambil fotonya lewat QR menuju Google Drive.
 
 - Foto selalu disimpan dulu di perangkat, lalu diunggah ke Google Drive. Internet putus tidak menghentikan booth.
 - Foto dikirim langsung dari browser ke Google Drive. Server hanya mengurus izin Google, tanpa database.
@@ -58,7 +58,7 @@ Jalankan ulang server, buka `/pengaturan#drive`, lalu ketuk **Sambungkan Google 
 
 Yang perlu diketahui:
 
-- Setiap foto bisa dibuka siapa pun yang punya tautannya. Folder acaranya tidak dibagikan, jadi tamu tidak bisa melihat foto tamu lain.
+- Setiap foto bisa dibuka siapa pun yang punya tautannya. Dalam mode strip dan satu foto sekaligus, yang dibagikan adalah folder sesinya. Folder acaranya tidak dibagikan, jadi tamu tidak bisa melihat foto tamu lain.
 - Akun Google Workspace sering melarang tautan publik. Pakai akun Google pribadi.
 - Mengganti `KUNCI_SESI` memutus sambungan Drive di semua perangkat.
 
@@ -66,7 +66,7 @@ Yang perlu diketahui:
 
 Pengaturan dititipkan di Google Drive, di file `Photobooth - pengaturan.json`. File ini tidak dibagikan ke siapa pun. Browser lain cukup disambungkan ke akun yang sama, lalu pengaturannya terambil sendiri. Alamat localhost dan Vercel juga bisa saling berbagi, asalkan memakai Client ID yang sama.
 
-- **Ikut sama:** nama acara, teks kecil, tanggal, warna kertas, gambar bingkai, nama aplikasi, footer, hitung mundur, cermin, dan waktu kembali ke awal.
+- **Ikut sama:** nama acara, teks kecil, tanggal, warna kertas, gambar bingkai, bentuk hasil foto, nama aplikasi, footer, hitung mundur, cermin, dan waktu kembali ke awal.
 - **Tetap per perangkat:** kamera, printer, ukuran kertas, hapus otomatis, folder penyimpanan, dan PIN.
 - Perubahan diperiksa setiap menit di layar awal booth, tidak pernah selagi tamu difoto.
 - Kalau sebuah browser sudah telanjur diatur berbeda, `/pengaturan` menanyakan mana yang dipakai.
@@ -76,6 +76,23 @@ Pengaturan dititipkan di Google Drive, di file `Photobooth - pengaturan.json`. F
 Nama acara, warna kertas, dan gambar bingkai diatur di `/pengaturan#acara`. Nama aplikasi diatur di `/pengaturan#umum`, tampil di judul jendela dan di atas nama acara pada layar tamu. Teks footer diatur di tempat yang sama, tampil di bawah semua layar, dan tidak tercetak di foto.
 
 Gambar bingkai berupa PNG dengan lubang transparan untuk foto: strip 900 x 2700 piksel dengan 4 lubang bersusun ke bawah, foto tunggal 2700 x 1800 piksel dengan 1 lubang. Posisi foto mengikuti lubangnya. Kalau lubangnya tidak terbaca, foto memakai posisi standar dan halaman pengaturan memberi tahu saat gambar dipasang.
+
+## Bentuk hasil foto
+
+Diatur di `/pengaturan#acara`, bagian **Hasil untuk tamu**.
+
+- **Strip 4 foto dan satu foto sekaligus** (bawaan). Layar awal hanya punya tombol **Mulai foto**. Tamu difoto 4 kali dan mendapat strip serta satu foto 6x4.
+- **Tamu memilih strip atau satu foto.** Seperti versi sebelumnya: dua tombol di layar awal.
+
+Dalam mode sekaligus, asal satu fotonya bisa dipilih:
+
+- **Dipilih tamu** (bawaan). Di layar **Sudah pas?** tamu mengetuk foto favoritnya dari 4 foto strip. Kalau tidak memilih, foto pertama dipakai.
+- **Foto terakhir dari strip.** Tanpa langkah tambahan.
+- **Satu jepretan tambahan.** Setelah 4 foto strip, tamu difoto sekali lagi khusus untuk satu foto.
+
+Strip dan satu foto dari sesi yang sama disimpan di satu folder sesi di Drive, di dalam folder acara. QR di layar hasil membuka folder itu, jadi tamu cukup scan sekali. Di galeri `/pengaturan#foto`, QR kedua foto itu juga menuju folder sesinya.
+
+Pratinjau kamera memakai bagian gambar yang pasti masuk ke strip dan satu foto. Kamera berasio 3:2 seperti Canon membuat pratinjau sedikit diperbesar.
 
 ## Menyimpan ke folder pilihan
 
@@ -102,14 +119,14 @@ Kalau Canon terputus saat acara, layar booth menawarkan pindah ke kamera perangk
 ## Printer
 
 - Browser tidak bisa memeriksa printer. Penyelenggara mencentang **Printer tersambung** di `/pengaturan#cetak`. Saat dicentang, tamu melihat tombol cetak dan QR. Saat tidak, hanya QR.
-- Satu lembar 4x6 inci berisi dua strip yang sama atau satu foto tunggal.
+- Satu lembar 4x6 inci berisi dua strip yang sama atau satu foto tunggal. Dalam mode strip dan satu foto sekaligus, satu kali tekan **Cetak 2 lembar** mengeluarkan kedua lembar itu.
 - Printer yang tidak bisa cetak tanpa tepi, misalnya HP DeskJet 2700, memotong pinggir gambar. Naikkan **Tepi kosong**, atau pilih kertas A4 lalu gunting.
 - Di tablet Android, dialog cetak selalu muncul.
 
 ## Sebelum acara
 
 1. Buka booth sekali saat ada internet, supaya berkasnya tersimpan untuk dipakai offline.
-2. Ambil satu foto, scan QR-nya dengan HP lain, lalu cetak satu lembar.
+2. Ambil satu sesi foto, scan QR-nya dengan HP lain, lalu coba cetak.
 3. Isi nama acara. Setiap nama acara mendapat folder sendiri di Drive.
 4. Kalau memakai folder pilihan, buka `/pengaturan#foto` dan pastikan izinnya masih berlaku.
 5. Pasang kamera atau tablet mendatar. Bidang foto strip 4:3 dan foto tunggal 7:4, jadi backdrop mendatar pas untuk keduanya.
@@ -142,6 +159,7 @@ Ikon aplikasi masih sementara. Ganti `public/ikon.svg`, `ikon-192.png`, dan `iko
 ## Hasil pemeriksaan, 21 Desember 2026
 
 - `npm audit`: 0 kerentanan.
-- `npm test`: 68 tes lolos.
-- Alur tamu dan pengaturan dicoba di Chrome dengan kamera tiruan, pada 12 ukuran layar dari 390x844 sampai 1920x1080. Contoh tampilannya ada di `docs/screenshots`.
+- `npm test`: 86 tes lolos.
+- Alur tamu dan pengaturan dicoba di Chrome dengan kamera tiruan, pada 12 ukuran layar dari 390x844 sampai 1920x1080, untuk mode strip dan satu foto sekaligus maupun mode pilih. Contoh tampilannya ada di `docs/screenshots`.
+- Mode sekaligus dicoba dengan Google Drive tiruan: folder sesi, QR folder, dan cetak 2 lembar dalam satu perintah.
 - Google Drive dicoba dengan server tiruan, dan Canon dengan kamera simulasi. Akun Google, Canon EOS M10, printer, dan tablet yang asli belum dicoba.

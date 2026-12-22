@@ -1,28 +1,46 @@
-import { useState } from 'react';
-import type { Format } from '../lib/db';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePengaturan } from '../lib/pengaturan';
+import { formatSesi, type Potret, type Sesi } from '../lib/sesi';
 import { useBingkai } from '../lib/tampilan';
 import { Lembar } from './Lembar';
 import { useMundur } from './useMundur';
 
 interface Props {
-  format: Format;
-  foto: HTMLCanvasElement[];
+  sesi: Sesi;
+  potret: Potret;
   ulangi: () => void;
-  pakai: () => Promise<void>;
+  pakai: (pilihan: number) => Promise<void>;
 }
 
-export function Tinjau({ format, foto, ulangi, pakai }: Props) {
+/** Salinan kecil sebuah potongan foto untuk tombol pilihan. */
+function Cuplikan({ sumber }: { sumber: HTMLCanvasElement }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const lebar = 280;
+  const tinggi = Math.round((sumber.height / sumber.width) * lebar);
+  useEffect(() => {
+    const ctx = ref.current?.getContext('2d');
+    if (!ctx) return;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(sumber, 0, 0, lebar, tinggi);
+  }, [sumber, tinggi]);
+  return <canvas ref={ref} width={lebar} height={tinggi} aria-hidden="true" />;
+}
+
+export function Tinjau({ sesi, potret, ulangi, pakai }: Props) {
   const p = usePengaturan();
-  const bingkai = useBingkai(p, format);
+  const bingkai = { strip: useBingkai(p, 'strip'), tunggal: useBingkai(p, 'tunggal') };
+  const [pilihan, setPilihan] = useState(0);
   const [menyimpan, setMenyimpan] = useState(false);
   const [gagal, setGagal] = useState(false);
+  const fotoTunggal = useMemo(() => potret.tunggal.slice(pilihan, pilihan + 1), [potret, pilihan]);
+  const bolehPilih = potret.tunggal.length > 1;
+  const format = formatSesi(sesi);
 
   const simpan = () => {
     if (menyimpan) return;
     setMenyimpan(true);
     setGagal(false);
-    pakai().catch((e: unknown) => {
+    pakai(pilihan).catch((e: unknown) => {
       console.error(e);
       setMenyimpan(false);
       setGagal(true);
@@ -32,13 +50,26 @@ export function Tinjau({ format, foto, ulangi, pakai }: Props) {
   const sisa = useMundur(45, simpan, !menyimpan && !gagal);
 
   return (
-    <main className={`booth hasil hasil-${format}`}>
+    <main className={`booth hasil hasil-${sesi}`}>
       <section className="hasil-lembar">
-        <Lembar format={format} bingkai={bingkai} foto={foto} keterangan="Hasil foto kamu" />
+        {format.includes('strip') && <Lembar format="strip" bingkai={bingkai.strip} foto={potret.strip} keterangan="Hasil strip kamu" />}
+        {format.includes('tunggal') && (
+          <Lembar format="tunggal" bingkai={bingkai.tunggal} foto={fotoTunggal} keterangan={sesi === 'keduanya' ? 'Hasil satu foto kamu' : 'Hasil foto kamu'} />
+        )}
       </section>
       <section className="hasil-samping">
         <h1>Sudah pas?</h1>
-        <p>Kalau ada yang berkedip, potret ulang saja.</p>
+        <p>{bolehPilih ? 'Ketuk foto favoritmu untuk versi satu foto. Kalau ada yang berkedip, potret ulang saja.' : 'Kalau ada yang berkedip, potret ulang saja.'}</p>
+        {bolehPilih && (
+          <div className="pilih-favorit" role="group" aria-label="Foto untuk versi satu foto">
+            {potret.tunggal.map((k, i) => (
+              <button key={i} className="favorit" aria-pressed={i === pilihan} disabled={menyimpan} onClick={() => setPilihan(i)}>
+                <Cuplikan sumber={k} />
+                <span>Foto {i + 1}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {gagal && (
           <p className="pesan-galat" role="alert">
             Foto gagal disusun. Ketuk Pakai foto ini sekali lagi.

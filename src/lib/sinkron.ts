@@ -6,14 +6,17 @@ import {
   ambilIdStok,
   bukaUntukTautan,
   folderAcara,
+  folderSesiUntuk,
   isiStokId,
   lupakanFolder,
+  lupakanFolderSesi,
+  siapkanFolderSesi,
   statusServer,
   unggahFoto,
   type AkunDrive,
 } from './drive';
 import { pengaturan } from './pengaturan';
-import { namaBerkas } from './tampilan';
+import { capWaktu, namaBerkas } from './tampilan';
 
 export type Sambungan = 'memeriksa' | 'belum_dikonfigurasi' | 'belum_tersambung' | 'dicabut' | 'tersambung';
 
@@ -87,8 +90,17 @@ async function unggahSatu(foto: Foto) {
     if (!id) throw new GalatDrive('jaringan', 'ID file belum tersedia.');
     await ubahFoto(foto.id, { driveId: id });
   }
+  let sesi = foto.folderSesi;
+  if (foto.sesi && !sesi) {
+    await isiStokId();
+    sesi = await folderSesiUntuk(foto.sesi);
+    if (!sesi) throw new GalatDrive('jaringan', 'ID folder belum tersedia.');
+    await ubahFoto(foto.id, { folderSesi: sesi });
+  }
   if (!foto.diDrive) {
-    await unggahFoto(id, await folderAcara(foto.acara), namaBerkas(foto.dibuat, foto.format), berkas);
+    const acara = await folderAcara(foto.acara);
+    if (sesi) await siapkanFolderSesi(sesi, acara, capWaktu(foto.dibuat));
+    await unggahFoto(id, sesi ?? acara, namaBerkas(foto.dibuat, foto.format), berkas);
     await ubahFoto(foto.id, { diDrive: true });
   }
   await bukaUntukTautan(id);
@@ -110,14 +122,16 @@ async function putaran(paksa: boolean) {
     } catch (e) {
       const g = tangani(e);
       if (g.kode === 'folder_hilang') await lupakanFolder(foto.acara);
+      if (g.kode === 'sesi_ditolak' && foto.sesi) await lupakanFolderSesi(foto.sesi);
       await ubahFoto(foto.id, {
         percobaan: foto.percobaan + 1,
         cobaLagi: Date.now() + jedaUlang(foto.percobaan),
         galat: g.message,
         ...(g.kode === 'id_ditolak' ? { driveId: undefined, diDrive: false } : {}),
+        ...(g.kode === 'sesi_ditolak' ? { folderSesi: undefined } : {}),
       });
       kabariPerubahan();
-      if (g.kode !== 'id_ditolak' && g.kode !== 'folder_hilang' && g.kode !== 'lain') return;
+      if (!['id_ditolak', 'sesi_ditolak', 'folder_hilang', 'lain'].includes(g.kode)) return;
     }
   }
   await isiStokId().catch(tangani);

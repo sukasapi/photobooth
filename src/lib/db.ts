@@ -11,6 +11,9 @@ export interface Foto {
   status: StatusFoto;
   driveId?: string;
   diDrive?: boolean;
+  /** Strip dan satu foto dari sesi yang sama berbagi nilai ini dan satu folder Drive. */
+  sesi?: string;
+  folderSesi?: string;
   diFolder?: boolean;
   percobaan: number;
   cobaLagi: number;

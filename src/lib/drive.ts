@@ -1,4 +1,4 @@
-import { fotoBerstatus, perbarui, tulis, ubahFoto } from './db';
+import { fotoBerstatus, perbarui, tulis, ubahFoto, type Foto } from './db';
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UNGGAH = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -8,8 +8,18 @@ const BATAS_WAKTU = 60_000;
 // Gambar bingkai bisa belasan MB, sedangkan internet di lokasi acara sering lambat.
 const BATAS_WAKTU_BESAR = 10 * 60_000;
 const STOK_ID = 20;
+const FOLDER = 'application/vnd.google-apps.folder';
 
-export type KodeGalat = 'jaringan' | 'belum_tersambung' | 'dicabut' | 'penuh' | 'izin_publik' | 'id_ditolak' | 'folder_hilang' | 'lain';
+export type KodeGalat =
+  | 'jaringan'
+  | 'belum_tersambung'
+  | 'dicabut'
+  | 'penuh'
+  | 'izin_publik'
+  | 'id_ditolak'
+  | 'sesi_ditolak'
+  | 'folder_hilang'
+  | 'lain';
 
 export class GalatDrive extends Error {
   constructor(
@@ -93,8 +103,8 @@ export async function akunDrive(): Promise<AkunDrive> {
   // ID file dan folder terikat pada akun. Ganti akun berarti stok lama tidak berlaku.
   const berganti = await perbarui<string, boolean>('akunDrive', (lama) => ({ baru: email, hasil: lama !== email }));
   if (berganti) {
-    await Promise.all([tulis('idDrive', undefined), tulis('folderDrive', undefined)]);
-    for (const f of await fotoBerstatus('menunggu')) await ubahFoto(f.id, { driveId: undefined, diDrive: false });
+    await Promise.all(['idDrive', 'folderDrive', 'folderSesi', 'folderSesiSiap'].map((k) => tulis(k, undefined)));
+    for (const f of await fotoBerstatus('menunggu')) await ubahFoto(f.id, { driveId: undefined, diDrive: false, folderSesi: undefined });
   }
   return { email, terpakai: Number(d.storageQuota?.usage ?? 0), batas: d.storageQuota?.limit ? Number(d.storageQuota.limit) : null };
 }
@@ -114,7 +124,7 @@ export const ambilIdStok = () => perbarui<string[], string | undefined>('idDrive
 export async function folderAcara(acara: string): Promise<string> {
   const ada = await perbarui<Record<string, string>, string | undefined>('folderDrive', (l) => ({ baru: l, hasil: l?.[acara] }));
   if (ada) return ada;
-  const r = await google(`${API}/files?fields=id`, kirimJson({ name: `Photobooth - ${acara}`, mimeType: 'application/vnd.google-apps.folder' }));
+  const r = await google(`${API}/files?fields=id`, kirimJson({ name: `Photobooth - ${acara}`, mimeType: FOLDER }));
   if (!r.ok) throw await galatDari(r);
   const { id } = await r.json();
   await perbarui<Record<string, string>>('folderDrive', (l) => ({ baru: { ...l, [acara]: id } }));
@@ -126,6 +136,36 @@ export const lupakanFolder = (acara: string) =>
     const { [acara]: _, ...sisa } = l ?? {};
     return { baru: sisa };
   });
+
+/** ID folder untuk satu sesi. Foto kedua dari sesi yang sama mendapat ID yang sama. */
+export async function folderSesiUntuk(sesi: string): Promise<string | undefined> {
+  const ada = await perbarui<Record<string, string>, string | undefined>('folderSesi', (l) => ({ baru: l, hasil: l?.[sesi] }));
+  if (ada) return ada;
+  const id = await ambilIdStok();
+  if (!id) return undefined;
+  return perbarui<Record<string, string>, string>('folderSesi', (l) =>
+    l?.[sesi] ? { baru: l, hasil: l[sesi] } : { baru: { ...l, [sesi]: id }, hasil: id },
+  );
+}
+
+export const lupakanFolderSesi = (sesi: string) =>
+  perbarui<Record<string, string>>('folderSesi', (l) => {
+    const { [sesi]: _, ...sisa } = l ?? {};
+    return { baru: sisa };
+  });
+
+/** Folder berisi strip dan satu foto dari satu sesi, dibuka untuk link, supaya tamu cukup scan satu QR. */
+export async function siapkanFolderSesi(id: string, induk: string, nama: string) {
+  const siap = await perbarui<Record<string, true>, boolean>('folderSesiSiap', (l) => ({ baru: l, hasil: Boolean(l?.[id]) }));
+  if (siap) return;
+  const r = await google(`${API}/files?fields=id`, kirimJson({ id, name: nama, mimeType: FOLDER, parents: [induk] }));
+  // 409 berarti folder sudah dibuat, hanya jawabannya yang hilang.
+  if (r.status === 404) throw new GalatDrive('folder_hilang', 'Folder acara di Drive sudah dihapus.');
+  if (r.status === 400) throw new GalatDrive('sesi_ditolak', 'ID folder sesi ditolak Google.');
+  if (!r.ok && r.status !== 409) throw await galatDari(r);
+  await bukaUntukTautan(id);
+  await perbarui<Record<string, true>>('folderSesiSiap', (l) => ({ baru: { ...l, [id]: true } }));
+}
 
 function multipart(method: 'POST' | 'PATCH', meta: object, berkas: Blob): RequestInit {
   const batas = `pb${crypto.randomUUID()}`;
@@ -162,6 +202,13 @@ export async function bukaUntukTautan(id: string) {
 }
 
 export const tautanDrive = (id: string) => `https://drive.google.com/file/d/${id}/view`;
+export const tautanFolder = (id: string) => `https://drive.google.com/drive/folders/${id}`;
+
+/** Foto dari sesi strip dan satu foto memakai QR folder sesinya, foto lain memakai QR filenya sendiri. */
+export function tautanQr(f: Pick<Foto, 'sesi' | 'folderSesi' | 'driveId'>) {
+  if (f.sesi) return f.folderSesi ? tautanFolder(f.folderSesi) : undefined;
+  return f.driveId ? tautanDrive(f.driveId) : undefined;
+}
 
 export interface BerkasPengaturan {
   id: string;

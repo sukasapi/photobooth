@@ -38,6 +38,20 @@ export function potongTengah(sw: number, sh: number, rasio: number): Kotak {
   return { x: (sw - w) / 2, y: (sh - h) / 2, w, h };
 }
 
+/**
+ * Bagian tengah sumber yang ikut masuk ke semua format yang diminta, beserta pembesaran pratinjau.
+ * Pratinjau memakai rasio dan pembesaran ini, jadi yang terlihat tamu pasti ada di setiap hasil.
+ */
+export function bagianBersama(sw: number, sh: number, format: readonly Format[]) {
+  const potong = format.map((f) => {
+    const { w, h } = jendela(f)[0]!;
+    return potongTengah(sw, sh, w / h);
+  });
+  const w = Math.min(...potong.map((p) => p.w));
+  const h = Math.min(...potong.map((p) => p.h));
+  return { rasio: w / h, perbesar: potongTengah(sw, sh, w / h).w / w };
+}
+
 // Garis hias setipis ini di dalam lubang tidak dianggap batas lubang.
 const GARIS_HIAS = 12;
 // Foto dilebihkan ke balik bingkai supaya kertas tidak mengintip di tepinya.

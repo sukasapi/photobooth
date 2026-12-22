@@ -1,25 +1,36 @@
 import { useEffect, useState } from 'react';
 import { cetak } from '../lib/cetak';
 import { ambilFoto, ubahFoto, type Foto, type Format } from '../lib/db';
-import { tautanDrive } from '../lib/drive';
+import { tautanQr } from '../lib/drive';
 import { usePengaturan } from '../lib/pengaturan';
 import { useSinkron, type KeadaanSinkron } from '../lib/sinkron';
 import { namaBerkas, unduh, useAlamat } from '../lib/tampilan';
 import { Qr } from './Qr';
 import { useMundur } from './useMundur';
 
-interface Props {
+export interface LembarHasil {
   id: string;
   format: Format;
   berkas: Blob;
+}
+
+interface Props {
+  lembar: LembarHasil[];
   tersimpan: boolean;
   selesai: () => void;
 }
 
-function pesanQr(foto: Foto | undefined, s: KeadaanSinkron): { judul: string; isi: string } {
-  if (foto?.status === 'terunggah') return { judul: 'Scan untuk ambil fotomu', isi: 'Arahkan kamera HP ke kode ini, lalu buka tautannya.' };
-  if (foto?.driveId && s.sambungan === 'tersambung') {
-    return s.online && !foto.galat
+const semuaTerunggah = (foto: Foto[]) => foto.length > 0 && foto.every((f) => f.status === 'terunggah');
+
+function pesanQr(foto: Foto[], tautan: string | undefined, s: KeadaanSinkron, ganda: boolean): { judul: string; isi: string } {
+  if (semuaTerunggah(foto)) {
+    return {
+      judul: 'Scan untuk ambil fotomu',
+      isi: ganda ? 'Arahkan kamera HP ke kode ini. Strip dan satu fotonya ada di satu folder.' : 'Arahkan kamera HP ke kode ini, lalu buka tautannya.',
+    };
+  }
+  if (tautan && s.sambungan === 'tersambung') {
+    return s.online && !foto.some((f) => f.galat)
       ? { judul: 'Foto sedang diunggah', isi: 'Kode ini sudah bisa di-scan. Fotonya terbuka begitu unggahan selesai.' }
       : { judul: 'Scan dulu, buka nanti', isi: 'Internet di sini sedang bermasalah. Simpan tautannya, fotonya terbuka setelah internet kembali.' };
   }
@@ -27,45 +38,54 @@ function pesanQr(foto: Foto | undefined, s: KeadaanSinkron): { judul: string; is
   return { judul: 'QR belum tersedia', isi: 'Google Drive belum disambungkan. Minta fotonya ke penyelenggara.' };
 }
 
-export function Hasil({ id, format, berkas, tersimpan, selesai }: Props) {
+function Gambar({ berkas, format }: { berkas: Blob; format: Format }) {
+  const alamat = useAlamat(berkas);
+  return alamat ? <img className={`lembar lembar-${format} lembar-keluar`} src={alamat} alt={format === 'strip' ? 'Strip foto kamu' : 'Satu foto kamu'} /> : null;
+}
+
+export function Hasil({ lembar, tersimpan, selesai }: Props) {
   const p = usePengaturan();
   const sinkron = useSinkron();
-  const gambar = useAlamat(berkas);
-  const [foto, setFoto] = useState<Foto>();
+  const [foto, setFoto] = useState<Foto[]>([]);
   const [statusCetak, setStatusCetak] = useState<'siap' | 'mencetak' | 'terkirim' | 'gagal'>('siap');
   const sisa = useMundur(p.detikKembali, selesai, statusCetak !== 'mencetak');
+  const ganda = lembar.length > 1;
 
   useEffect(() => {
     let aktif = true;
-    void ambilFoto(id).then((f) => aktif && setFoto(f));
+    void Promise.all(lembar.map((l) => ambilFoto(l.id))).then((f) => aktif && setFoto(f.filter((x): x is Foto => Boolean(x))));
     return () => {
       aktif = false;
     };
-  }, [id, sinkron.versi]);
+  }, [lembar, sinkron.versi]);
 
   const kirimCetak = async () => {
     setStatusCetak('mencetak');
     try {
-      await cetak(berkas, format, p);
+      await cetak(lembar, p);
       setStatusCetak('terkirim');
-      if (tersimpan) await ubahFoto(id, { dicetak: 1 });
+      if (tersimpan) for (const l of lembar) await ubahFoto(l.id, { dicetak: 1 });
     } catch (e) {
       console.error(e);
       setStatusCetak('gagal');
     }
   };
 
-  const pesan = pesanQr(foto, sinkron);
-  const pakaiQr = tersimpan && foto?.driveId && (foto.status === 'terunggah' || sinkron.sambungan === 'tersambung');
+  const tautan = foto.map(tautanQr).find(Boolean);
+  const pesan = pesanQr(foto, tautan, sinkron, ganda);
+  const terunggah = semuaTerunggah(foto);
+  const pakaiQr = tersimpan && tautan && (terunggah || sinkron.sambungan === 'tersambung');
   return (
-    <main className={`booth hasil hasil-${format}`}>
+    <main className={`booth hasil hasil-${ganda ? 'keduanya' : lembar[0]!.format}`}>
       <section className="hasil-lembar">
-        {gambar && <img className={`lembar lembar-${format} lembar-keluar`} src={gambar} alt="Hasil foto kamu" />}
+        {lembar.map((l) => (
+          <Gambar key={l.id} berkas={l.berkas} format={l.format} />
+        ))}
       </section>
       <section className="hasil-samping">
         {tersimpan ? (
-          <div className="kartu-qr" data-status={foto?.status}>
-            {pakaiQr && <Qr isi={tautanDrive(foto.driveId!)} keterangan="Kode QR menuju foto di Google Drive" />}
+          <div className="kartu-qr" data-status={terunggah ? 'terunggah' : 'menunggu'}>
+            {pakaiQr && <Qr isi={tautan} keterangan={ganda ? 'Kode QR menuju folder foto di Google Drive' : 'Kode QR menuju foto di Google Drive'} />}
             <div aria-live="polite">
               <h1>{pesan.judul}</h1>
               <p>{pesan.isi}</p>
@@ -82,11 +102,11 @@ export function Hasil({ id, format, berkas, tersimpan, selesai }: Props) {
         <div className="tumpuk-tombol">
           {p.printer && (
             <button className="tombol tombol-utama tombol-besar" onClick={kirimCetak} disabled={statusCetak === 'mencetak' || statusCetak === 'terkirim'}>
-              {statusCetak === 'mencetak' ? 'Mengirim ke printer...' : statusCetak === 'terkirim' ? 'Sudah dikirim ke printer' : 'Cetak foto'}
+              {statusCetak === 'mencetak' ? 'Mengirim ke printer...' : statusCetak === 'terkirim' ? 'Sudah dikirim ke printer' : ganda ? 'Cetak 2 lembar' : 'Cetak foto'}
             </button>
           )}
           {!pakaiQr && (
-            <button className="tombol tombol-garis-terang tombol-besar" onClick={() => unduh(berkas, namaBerkas(Date.now(), format))}>
+            <button className="tombol tombol-garis-terang tombol-besar" onClick={() => lembar.forEach((l) => unduh(l.berkas, namaBerkas(Date.now(), l.format)))}>
               Unduh ke perangkat ini
             </button>
           )}

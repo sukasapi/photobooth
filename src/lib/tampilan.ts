@@ -83,8 +83,11 @@ export function unduh(blob: Blob, nama: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
-export function namaBerkas(dibuat: number, format: Format) {
+/** Waktu sebagai nama file atau folder, misalnya 2026-12-22_15-30-05. */
+export function capWaktu(dibuat: number) {
   const d = new Date(dibuat);
   const n = (x: number) => String(x).padStart(2, '0');
-  return `${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}_${n(d.getHours())}-${n(d.getMinutes())}-${n(d.getSeconds())}_${format}.jpg`;
+  return `${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}_${n(d.getHours())}-${n(d.getMinutes())}-${n(d.getSeconds())}`;
 }
+
+export const namaBerkas = (dibuat: number, format: Format) => `${capWaktu(dibuat)}_${format}.jpg`;

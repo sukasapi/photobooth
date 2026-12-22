@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Lembar } from '../booth/Lembar';
 import { UKURAN, bacaLubang } from '../lib/bingkai';
 import { baca, type Format } from '../lib/db';
-import { tandaiBerubah, ubahPengaturan, usePengaturan } from '../lib/pengaturan';
+import { tandaiBerubah, ubahPengaturan, usePengaturan, type FotoTunggal, type ModeFoto } from '../lib/pengaturan';
 import { NAMA_FORMAT, gantiTempelan, kunciTempelan, useBingkai, useVersiTempelan } from '../lib/tampilan';
 
 const WARNA = [
@@ -13,6 +13,17 @@ const WARNA = [
   ['#E0A526', 'Kuning'],
   ['#E7B8B0', 'Merah muda'],
 ] as const;
+
+const MODE: [ModeFoto, string][] = [
+  ['keduanya', 'Strip 4 foto dan satu foto sekaligus'],
+  ['pilih', 'Tamu memilih strip atau satu foto'],
+];
+
+const ASAL_TUNGGAL: [FotoTunggal, string, string][] = [
+  ['pilih', 'Dipilih tamu', 'Setelah difoto 4 kali, tamu mengetuk foto favoritnya.'],
+  ['terakhir', 'Foto terakhir dari strip', 'Tanpa langkah tambahan.'],
+  ['tambahan', 'Satu jepretan tambahan', 'Tamu difoto sekali lagi setelah strip, khusus untuk satu foto.'],
+];
 
 function Tempelan({ format }: { format: Format }) {
   const { w, h } = UKURAN[format];
@@ -93,6 +104,30 @@ export function Acara() {
       <section>
         <h2>Bingkai</h2>
         <p className="petunjuk">Berlaku untuk foto berikutnya. Perubahan langsung tersimpan.</p>
+
+        <fieldset className="isian">
+          <legend>Hasil untuk tamu</legend>
+          {MODE.map(([nilai, nama]) => (
+            <label key={nilai} className="centang">
+              <input type="radio" name="mode-foto" checked={p.modeFoto === nilai} onChange={() => ubahPengaturan({ modeFoto: nilai })} />
+              {nama}
+            </label>
+          ))}
+        </fieldset>
+        {p.modeFoto === 'keduanya' && (
+          <fieldset className="isian">
+            <legend>Foto untuk versi satu foto</legend>
+            {ASAL_TUNGGAL.map(([nilai, nama, rinci]) => (
+              <label key={nilai} className="centang centang-rinci">
+                <input type="radio" name="foto-tunggal" checked={p.fotoTunggal === nilai} onChange={() => ubahPengaturan({ fotoTunggal: nilai })} />
+                <span>
+                  {nama}
+                  <span className="petunjuk">{rinci}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
 
         <label className="isian" htmlFor="acara">
           Nama acara

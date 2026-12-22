@@ -11,7 +11,7 @@ export function Cetak() {
   const contoh = async () => {
     setPesan('');
     try {
-      await cetak(await keJpeg(await susun('strip', [], await siapkanBingkai(p, 'strip'))), 'strip', p);
+      await cetak([{ berkas: await keJpeg(await susun('strip', [], await siapkanBingkai(p, 'strip'))), format: 'strip' }], p);
       setPesan('Lembar contoh sudah dikirim.');
     } catch {
       setPesan('Lembar contoh gagal dikirim. Coba lagi.');
@@ -52,7 +52,11 @@ export function Cetak() {
           <span className="petunjuk">Isi 0 untuk printer foto tanpa tepi. Kalau pinggir gambar terpotong, naikkan sedikit demi sedikit.</span>
         </label>
       )}
-      <p className="petunjuk">Satu lembar berisi dua strip yang sama, atau satu foto tunggal. Tamu bisa mencetak satu lembar per sesi.</p>
+      <p className="petunjuk">
+        {p.modeFoto === 'keduanya'
+          ? 'Tiap sesi keluar 2 lembar sekaligus: dua strip yang sama di lembar pertama, satu foto di lembar kedua. Tamu bisa mencetak sekali per sesi.'
+          : 'Satu lembar berisi dua strip yang sama, atau satu foto tunggal. Tamu bisa mencetak satu lembar per sesi.'}
+      </p>
       <button className="tombol tombol-hijau" onClick={contoh}>
         Cetak lembar contoh
       </button>

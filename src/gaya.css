@@ -68,7 +68,8 @@ select {
 
 /* Tombol kuning butuh garis fokus yang bukan kuning. */
 .booth .tombol-utama:focus-visible,
-.booth .pilihan:focus-visible {
+.booth .pilihan:focus-visible,
+.booth .favorit[aria-pressed='true']:focus-visible {
   outline-color: #fff;
 }
 
@@ -337,6 +338,7 @@ select {
 }
 
 .pilihan {
+  --kertas: clamp(9rem, 36dvh, 24rem);
   display: grid;
   grid-template: 1fr auto / minmax(0, 1fr);
   gap: 0.9rem;
@@ -351,18 +353,31 @@ select {
 .pilihan-kertas {
   display: grid;
   place-items: center;
-  height: clamp(9rem, 36dvh, 24rem);
+  height: var(--kertas);
   transition: transform 160ms ease-out;
 }
 
 .pilihan .lembar-strip {
-  height: clamp(9rem, 36dvh, 24rem);
+  height: var(--kertas);
   width: auto;
 }
 
 .pilihan .lembar-tunggal {
   width: 100%;
   height: auto;
+}
+
+/* Strip dan satu foto berdiri berdampingan, seperti dua kertas yang akan diterima tamu. */
+.pilihan-keduanya .pilihan-kertas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.75rem, 2vmin, 1.25rem);
+}
+
+.pilihan.pilihan-keduanya .lembar-tunggal {
+  width: auto;
+  height: calc(var(--kertas) * 0.62);
 }
 
 .pilihan-nama {
@@ -408,6 +423,12 @@ select {
   justify-self: center;
   width: min(100%, calc((var(--layar) - 2 * var(--tepi)) * var(--rasio)));
   aspect-ratio: var(--rasio);
+}
+
+/* Kamera yang rasionya di antara strip dan satu foto perlu sedikit diperbesar supaya pratinjau tidak menjanjikan tepi yang terpotong. */
+.ambil-layar .cermin > video,
+.ambil-layar .cermin > canvas {
+  scale: var(--perbesar, 1);
 }
 
 .hitung {
@@ -460,6 +481,12 @@ select {
   font-weight: 800;
 }
 
+.ambil-keterangan {
+  margin-top: -0.5rem;
+  color: var(--kabut);
+  font-weight: 700;
+}
+
 /* Layar putih penuh ikut menerangi wajah saat memotret. */
 .kilat {
   position: fixed;
@@ -495,6 +522,68 @@ select {
 .hasil-samping {
   display: grid;
   gap: 1.1rem;
+}
+
+/* Dua kertas berukuran tetap, kolom tombol yang mengalah. Kertas yang boleh menyusut membuat grid memberi kolom tombol lebar penuh lebih dulu. */
+.hasil-keduanya {
+  grid-template-columns: auto minmax(17rem, 24rem);
+  column-gap: clamp(1rem, 4vw, 4rem);
+}
+
+.hasil-keduanya .lembar {
+  flex: none;
+  max-width: none;
+}
+
+.hasil-keduanya .hasil-lembar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.75rem, 2.5vw, 2rem);
+}
+
+.hasil-keduanya .lembar-tunggal {
+  width: min(30vw, 46rem);
+}
+
+.pilih-favorit {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.favorit {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.3rem 0.3rem 0.4rem;
+  border: 3px solid var(--kabut);
+  border-radius: var(--sudut);
+  background: none;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.favorit canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.favorit[aria-pressed='true'] {
+  border-color: var(--kuning);
+  background: var(--kuning);
+  color: var(--tinta);
+}
+
+.favorit[aria-pressed='true'] span::after {
+  content: ' \2713' / '';
+}
+
+.favorit:disabled {
+  cursor: default;
 }
 
 .hasil h1 {
@@ -549,9 +638,8 @@ select {
   .awal-pilih {
     justify-content: start;
   }
-  .pilihan-kertas,
-  .pilihan .lembar-strip {
-    height: clamp(7rem, 22dvh, 18rem);
+  .pilihan {
+    --kertas: clamp(7rem, 22dvh, 18rem);
   }
   .pilihan .lembar-tunggal {
     width: min(100%, 33dvh);
@@ -595,6 +683,25 @@ select {
   .hasil-strip .lembar-strip {
     height: min(80dvh, 126vw);
   }
+  .hasil-keduanya {
+    grid-template: auto auto / minmax(0, 40rem);
+    align-content: center;
+  }
+  .hasil-keduanya .lembar-strip {
+    height: min(40dvh, 62vw);
+  }
+  .hasil-keduanya .lembar-tunggal {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+  }
+  .hasil-keduanya .kartu-qr {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+  }
+  .hasil-keduanya .qr {
+    width: min(38vw, 26dvh);
+  }
 }
 
 @media (max-width: 560px) {
@@ -624,9 +731,8 @@ select {
     min-height: 48px;
     font-size: 1.05rem;
   }
-  .pilihan-kertas,
-  .pilihan .lembar-strip {
-    height: 30dvh;
+  .pilihan {
+    --kertas: 30dvh;
   }
   .pilihan .lembar-tunggal {
     width: min(100%, 45dvh);
@@ -805,6 +911,20 @@ select {
   gap: 0.75rem;
   min-height: 48px;
   font-weight: 600;
+}
+
+.centang-rinci {
+  align-items: start;
+}
+
+.centang-rinci > span {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.5rem 0;
+}
+
+.centang.centang-rinci input {
+  margin-top: 0.5rem;
 }
 
 .centang input {
@@ -1056,6 +1176,9 @@ dialog .baris-tombol {
     display: block;
   }
   #area-cetak img {
+    display: block;
+  }
+  .halaman-cetak {
     display: block;
   }
 }

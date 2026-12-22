@@ -104,14 +104,14 @@ beforeEach(() => {
 describe('pengaturan di beberapa browser', () => {
   it('browser baru mengambil pengaturan dan bingkai yang sudah ada', async () => {
     const a = await browserBaru()();
-    a.ubah({ acara: 'Ulang tahun Raka', warnaKertas: '#1F6F5C', footer: '', hitungMundur: 3 });
+    a.ubah({ acara: 'Ulang tahun Raka', warnaKertas: '#1F6F5C', footer: '', hitungMundur: 3, modeFoto: 'pilih', fotoTunggal: 'tambahan' });
     await a.pasangBingkai('gambar-bingkai');
     await a.samakan();
     expect(a.status()).toBe('sama');
 
     const b = await browserBaru()();
     await b.samakan();
-    expect(b.pengaturan()).toMatchObject({ acara: 'Ulang tahun Raka', warnaKertas: '#1F6F5C', footer: '', hitungMundur: 3 });
+    expect(b.pengaturan()).toMatchObject({ acara: 'Ulang tahun Raka', warnaKertas: '#1F6F5C', footer: '', hitungMundur: 3, modeFoto: 'pilih', fotoTunggal: 'tambahan' });
     expect(await b.bingkai()).toBe('gambar-bingkai');
     expect(b.status()).toBe('sama');
   });

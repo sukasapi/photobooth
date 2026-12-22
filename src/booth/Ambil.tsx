@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { UKURAN, jendela, potongFoto } from '../lib/bingkai';
-import type { Format } from '../lib/db';
+import { bagianBersama, potongFoto } from '../lib/bingkai';
 import { keGalatKamera, type GalatKamera, type useKamera } from '../lib/kamera';
 import { usePengaturan } from '../lib/pengaturan';
+import type { Langkah, Potret } from '../lib/sesi';
 import { useBingkai } from '../lib/tampilan';
 import { Cermin } from './Cermin';
 import { Lembar } from './Lembar';
 
 interface Props {
   kamera: ReturnType<typeof useKamera>;
-  format: Format;
+  langkah: Langkah[];
   batal: () => void;
-  selesai: (foto: HTMLCanvasElement[]) => void;
+  selesai: (potret: Potret) => void;
 }
 
 function jeda(ms: number, sinyal: AbortSignal) {
@@ -24,21 +24,21 @@ function jeda(ms: number, sinyal: AbortSignal) {
   });
 }
 
-export function Ambil({ kamera, format, batal, selesai }: Props) {
+const ukuranSumber = (e: HTMLVideoElement | HTMLCanvasElement) => (e instanceof HTMLVideoElement ? [e.videoWidth, e.videoHeight] : [e.width, e.height]);
+
+export function Ambil({ kamera, langkah, batal, selesai }: Props) {
   const p = usePengaturan();
-  const bingkai = useBingkai(p, format);
-  const jumlah = UKURAN[format].jumlah;
+  const bingkai = { strip: useBingkai(p, 'strip'), tunggal: useBingkai(p, 'tunggal') };
   const [angka, setAngka] = useState<number | null>(null);
   const [kilat, setKilat] = useState(false);
-  const [foto, setFoto] = useState<HTMLCanvasElement[]>([]);
+  const [{ potret, jumlah: sudah }, setTampil] = useState({ potret: { strip: [], tunggal: [] } as Potret, jumlah: 0 });
   const [galat, setGalat] = useState<GalatKamera | null>(null);
   const [percobaan, setPercobaan] = useState(0);
-  const terkumpul = useRef<HTMLCanvasElement[]>([]);
+  const terkumpul = useRef({ potret: { strip: [], tunggal: [] } as Potret, jumlah: 0 });
   const selesaiRef = useRef(selesai);
   selesaiRef.current = selesai;
 
   const alat = kamera.keadaan.status === 'siap' ? kamera.keadaan.kamera : null;
-  const { w, h } = jendela(format)[0]!;
 
   useEffect(() => {
     if (!alat) return;
@@ -46,7 +46,7 @@ export function Ambil({ kamera, format, batal, selesai }: Props) {
     setGalat(null);
     void (async () => {
       // Foto yang sudah berhasil tidak diulang ketika kamera sempat terputus.
-      while (terkumpul.current.length < jumlah) {
+      while (terkumpul.current.jumlah < langkah.length) {
         for (let s = p.hitungMundur; s > 0; s--) {
           setAngka(s);
           await jeda(1000, henti.signal);
@@ -55,29 +55,41 @@ export function Ambil({ kamera, format, batal, selesai }: Props) {
         setKilat(true);
         const j = await alat.jepret();
         if (henti.signal.aborted) return j.gambar.close();
-        terkumpul.current = [...terkumpul.current, potongFoto(j.gambar, j.lebar, j.tinggi, format)];
+        const baru = { ...terkumpul.current.potret };
+        for (const f of langkah[terkumpul.current.jumlah]!) baru[f] = [...baru[f], potongFoto(j.gambar, j.lebar, j.tinggi, f)];
         j.gambar.close();
-        setFoto(terkumpul.current);
+        terkumpul.current = { potret: baru, jumlah: terkumpul.current.jumlah + 1 };
+        setTampil(terkumpul.current);
         await jeda(150, henti.signal);
         setKilat(false);
         await jeda(850, henti.signal);
       }
-      selesaiRef.current(terkumpul.current);
+      selesaiRef.current(terkumpul.current.potret);
     })().catch((e: unknown) => {
       setAngka(null);
       setKilat(false);
       if (!henti.signal.aborted) setGalat(keGalatKamera(e));
     });
     return () => henti.abort(new DOMException('Batal', 'AbortError'));
-  }, [alat, percobaan, format, jumlah, p.hitungMundur]);
+  }, [alat, percobaan, langkah, p.hitungMundur]);
 
-  const urutan = Math.min(foto.length + 1, jumlah);
+  const jumlah = langkah.length;
+  const ke = Math.min(sudah, jumlah - 1);
+  const tampil = langkah[ke]![0]!;
+  // Jepretan yang tampil di kertas yang sama memakai satu bentuk pratinjau, jadi bingkai kamera tidak melompat di tengah sesi.
+  const sekelompok = [...new Set(langkah.filter((l) => l[0] === tampil).flat())];
+  const [sw, sh] = alat ? ukuranSumber(alat.elemen) : [0, 0];
+  const { rasio, perbesar } = sw && sh ? bagianBersama(sw, sh, sekelompok) : bagianBersama(4, 3, [tampil]);
+  const diKertas = tampil === 'strip' ? potret.strip : potret.tunggal;
+  const isiKertas = tampil === 'strip' ? langkah.filter((l) => l[0] === 'strip').length : 1;
+  const tambahan = tampil === 'tunggal' && jumlah > 1;
+
   return (
-    <main className={`booth ambil ambil-${format}`}>
-      <section className="ambil-layar" style={{ '--rasio': w / h } as React.CSSProperties}>
+    <main className={`booth ambil ambil-${tampil}`}>
+      <section className="ambil-layar" style={{ '--rasio': rasio, '--perbesar': perbesar } as React.CSSProperties}>
         <Cermin {...kamera} cermin={p.cermin} />
         {angka !== null && (
-          <p key={`${foto.length}-${angka}`} className="hitung" aria-live="assertive">
+          <p key={`${sudah}-${angka}`} className="hitung" aria-live="assertive">
             {angka}
           </p>
         )}
@@ -94,9 +106,15 @@ export function Ambil({ kamera, format, batal, selesai }: Props) {
         )}
       </section>
       <aside className="ambil-samping">
-        <Lembar format={format} bingkai={bingkai} foto={foto} keterangan={`${foto.length} dari ${jumlah} foto sudah diambil`} />
+        <Lembar
+          format={tampil}
+          bingkai={bingkai[tampil]}
+          foto={diKertas}
+          keterangan={`${diKertas.length} dari ${isiKertas} foto sudah diambil`}
+        />
         <div className="ambil-info">
-          <p className="ambil-urutan">{jumlah > 1 ? `Foto ${urutan} dari ${jumlah}` : 'Lihat ke kamera'}</p>
+          <p className="ambil-urutan">{jumlah > 1 ? `Foto ${ke + 1} dari ${jumlah}` : 'Lihat ke kamera'}</p>
+          {tambahan && <p className="ambil-keterangan">Untuk versi satu foto</p>}
           <button className="tombol tombol-garis-terang" onClick={batal}>
             Batal
           </button>

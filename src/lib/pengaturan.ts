@@ -1,5 +1,10 @@
 import { useSyncExternalStore } from 'react';
 
+/** keduanya: tamu langsung dapat strip dan satu foto. pilih: tamu memilih salah satu. */
+export type ModeFoto = 'keduanya' | 'pilih';
+/** Asal versi satu foto dalam mode keduanya. */
+export type FotoTunggal = 'pilih' | 'terakhir' | 'tambahan';
+
 export interface Pengaturan {
   namaAplikasi: string;
   footer: string;
@@ -7,6 +12,8 @@ export interface Pengaturan {
   teksKecil: string;
   pakaiTanggal: boolean;
   warnaKertas: string;
+  modeFoto: ModeFoto;
+  fotoTunggal: FotoTunggal;
   sumberKamera: 'perangkat' | 'canon';
   idKamera: string;
   cermin: boolean;
@@ -25,6 +32,8 @@ export const BAWAAN: Pengaturan = {
   teksKecil: '',
   pakaiTanggal: true,
   warnaKertas: '#FFFFFF',
+  modeFoto: 'keduanya',
+  fotoTunggal: 'pilih',
   sumberKamera: 'perangkat',
   idKamera: '',
   cermin: true,
@@ -43,6 +52,14 @@ const KUNCI_BERSAMA = (Object.keys(BAWAAN) as (keyof Pengaturan)[]).filter(
   (k): k is keyof PengaturanBersama => !(MILIK_PERANGKAT as readonly string[]).includes(k),
 );
 
+/** Nilai yang dikenali. Isian lain dari versi lama atau dari Drive diganti nilai dasar. */
+const PILIHAN: Partial<Record<keyof Pengaturan, readonly unknown[]>> = {
+  modeFoto: ['keduanya', 'pilih'],
+  fotoTunggal: ['pilih', 'terakhir', 'tambahan'],
+  sumberKamera: ['perangkat', 'canon'],
+  kertas: ['4x6', 'a4'],
+};
+
 const KUNCI = 'pb_pengaturan';
 const KUNCI_TANDA = 'pb_atur_berubah';
 const pendengar = new Set<() => void>();
@@ -50,7 +67,9 @@ let isi = muat();
 
 /** Mengambil nilai yang jenisnya cocok saja, sisanya memakai dasar. */
 function saring(sumber: Record<string, unknown>, dasar: Pengaturan, kunci = Object.keys(BAWAAN) as (keyof Pengaturan)[]): Pengaturan {
-  const cocok = kunci.filter((k) => typeof sumber[k] === typeof BAWAAN[k]).map((k) => [k, sumber[k]]);
+  const cocok = kunci
+    .filter((k) => typeof sumber[k] === typeof BAWAAN[k] && (PILIHAN[k]?.includes(sumber[k]) ?? true))
+    .map((k) => [k, sumber[k]]);
   return { ...dasar, ...Object.fromEntries(cocok) };
 }
 
