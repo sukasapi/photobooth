@@ -1116,6 +1116,30 @@ dialog h2 {
   margin-bottom: 0.75rem;
 }
 
+.pasang {
+  display: grid;
+  gap: 0.9rem;
+  justify-items: start;
+  font-weight: 500;
+}
+
+.pasang .qr {
+  width: min(100%, 16rem, 38dvh);
+  margin: 0 auto;
+}
+
+.langkah {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.pesan-ok {
+  color: var(--hijau);
+  font-weight: 700;
+}
+
 dialog .baris-tombol {
   justify-content: flex-end;
   margin-top: 1.25rem;

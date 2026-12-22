@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { callback, mulai, putus, status, token } from '../server/drive.js';
+import { callback, mulai, pasang, putus, status, tautanPasang, token } from '../server/drive.js';
 
 const CAKUPAN = 'https://www.googleapis.com/auth/drive.file';
 const minta = (jalur, kuki = '', headers = {}) => new Request(`http://localhost:8107${jalur}`, { headers: { cookie: kuki, ...headers } });
@@ -101,6 +101,64 @@ describe('token', () => {
     const r = await token(minta('/api/drive/token', kuki));
     expect(r.status).toBe(502);
     expect(r.headers.getSetCookie()).toEqual([]);
+  });
+});
+
+describe('menyambungkan perangkat lain dengan kode', () => {
+  const kirim = (jalur, kuki = '', headers = {}) => new Request(`http://localhost:8107${jalur}`, { method: 'POST', headers: { cookie: kuki, ...headers } });
+  const buatKode = async (kuki) => (await tautanPasang(kirim('/api/drive/tautan', kuki))).json();
+  const pakai = (tautan) => pasang(minta(new URL(tautan).pathname + new URL(tautan).search));
+
+  it('hanya browser yang sudah tersambung yang bisa membuat kode', async () => {
+    expect((await tautanPasang(kirim('/api/drive/tautan'))).status).toBe(401);
+  });
+
+  it('perangkat baru tersambung tanpa izin Google, memakai sambungan yang sama', async () => {
+    const { tautan, sampai } = await buatKode(kukiDari(await sambungkan()));
+    expect(tautan).toMatch(/^http:\/\/localhost:8107\/api\/drive\/pasang\?kode=/);
+    expect(tautan).not.toContain('segar-rahasia');
+    expect(sampai - Date.now()).toBeGreaterThan(9 * 60_000);
+
+    const f = jawabGoogle({ access_token: 'akses', expires_in: 3599 });
+    vi.stubGlobal('fetch', f);
+    const r = pakai(tautan);
+    expect(r.headers.get('location')).toBe('http://localhost:8107/pengaturan?drive=dipasangkan#drive');
+    const kukiBaru = kukiDari(r);
+    expect(kukiBaru).not.toContain('segar-rahasia');
+    expect((await status(minta('/api/drive/status', kukiBaru)).json()).tersambung).toBe(true);
+    await token(minta('/api/drive/token', kukiBaru));
+    expect(String(f.mock.calls[0][1].body)).toContain('refresh_token=segar-rahasia');
+  });
+
+  it('memakai alamat https di Vercel', async () => {
+    const kuki = kukiDari(await sambungkan());
+    const vercel = { 'x-forwarded-host': 'booth.vercel.app', 'x-forwarded-proto': 'https' };
+    const { tautan } = await (await tautanPasang(kirim('/api/drive/tautan', kuki, vercel))).json();
+    expect(tautan).toMatch(/^https:\/\/booth\.vercel\.app\/api\/drive\/pasang\?kode=/);
+  });
+
+  it('menolak kode yang sudah lewat 10 menit', async () => {
+    const { tautan } = await buatKode(kukiDari(await sambungkan()));
+    vi.useFakeTimers({ now: Date.now() + 10 * 60_000 + 1000 });
+    try {
+      const r = pakai(tautan);
+      expect(r.headers.get('location')).toContain('drive=kode_kedaluwarsa');
+      expect(r.headers.getSetCookie()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('menolak kode yang diubah, kode kosong, dan isi kuki yang dipakai sebagai kode', async () => {
+    const kuki = kukiDari(await sambungkan());
+    const { tautan } = await buatKode(kuki);
+    const ubah = tautan.replace(/kode=(.)/, (_, c) => `kode=${c === 'A' ? 'B' : 'A'}`);
+    const isiKuki = kuki.match(/pb_drive=([^;]+)/)[1];
+    for (const t of [ubah, 'http://localhost:8107/api/drive/pasang', `http://localhost:8107/api/drive/pasang?kode=${isiKuki}`]) {
+      const r = pakai(t);
+      expect(r.headers.get('location')).toContain('drive=kode_salah');
+      expect(r.headers.getSetCookie()).toEqual([]);
+    }
   });
 });
 

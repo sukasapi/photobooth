@@ -1,4 +1,4 @@
-import { callback, mulai, putus, status, token } from './drive.js';
+import { callback, mulai, pasang, putus, status, tautanPasang, token } from './drive.js';
 
 // Peta ini meniru folder api/ supaya alamatnya sama di komputer lokal dan di Vercel.
 const RUTE = {
@@ -7,6 +7,8 @@ const RUTE = {
   'GET /api/drive/callback': callback,
   'POST /api/drive/token': token,
   'POST /api/drive/putus': putus,
+  'POST /api/drive/tautan': tautanPasang,
+  'GET /api/drive/pasang': pasang,
 };
 
 export const HEADER_ISOLASI = {

@@ -33,7 +33,10 @@ export function Pemberitahuan({ diBagianDrive }: { diBagianDrive: boolean }) {
     return (
       <section className="pemberitahuan">
         <h2>Sudah pernah mengatur di browser lain?</h2>
-        <p>Sambungkan browser ini ke akun Google Drive yang sama, lalu nama acara dan bingkainya terambil sendiri.</p>
+        <p>
+          Sambungkan browser ini ke akun Google Drive yang sama, lalu nama acara dan bingkainya terambil sendiri. Atau scan kode dari Pengaturan
+          &gt; Google Drive &gt; Sambungkan perangkat lain di perangkat yang sudah tersambung.
+        </p>
         <a className="tombol tombol-hijau" href="/api/drive/mulai">
           Sambungkan Google Drive
         </a>

@@ -4,6 +4,7 @@ import { useKeadaanSamakan } from '../lib/samakan';
 import { periksaSambungan, picuSinkron, useSinkron } from '../lib/sinkron';
 import { teksUkuran } from '../lib/tampilan';
 import { Dialog } from './Dialog';
+import { PasangPerangkat } from './Pasang';
 
 const HASIL: Record<string, string> = {
   ditolak: 'Izin Google dibatalkan, jadi Drive belum tersambung.',
@@ -11,6 +12,8 @@ const HASIL: Record<string, string> = {
   sesi_kedaluwarsa: 'Halaman izin terlalu lama terbuka. Sambungkan lagi.',
   google_gagal: 'Google menolak sambungan. Periksa Client ID, Client Secret, dan alamat redirect.',
   belum_dikonfigurasi: 'Client ID Google belum diisi di server.',
+  kode_kedaluwarsa: 'Kode dari perangkat lain sudah lewat 10 menit. Buat kode baru di perangkat yang tersambung, lalu scan lagi.',
+  kode_salah: 'Kode dari perangkat lain tidak bisa dibaca. Scan ulang kodenya, atau sambungkan lewat tombol di bawah.',
 };
 
 const SAMAKAN = {
@@ -54,6 +57,12 @@ export function Drive() {
         </p>
       )}
 
+      {hasil === 'dipasangkan' && s.sambungan === 'tersambung' && (
+        <p className="pesan-ok" role="status">
+          Perangkat ini tersambung lewat kode dari perangkat lain, tanpa izin Google ulang.
+        </p>
+      )}
+
       {s.sambungan === 'memeriksa' && (
         <p role="status">{s.online ? 'Memeriksa sambungan...' : 'Tidak ada internet. Sambungan diperiksa setelah online.'}</p>
       )}
@@ -79,6 +88,10 @@ export function Drive() {
           <a className="tombol tombol-hijau" href="/api/drive/mulai">
             Sambungkan Google Drive
           </a>
+          <p className="petunjuk">
+            Sudah ada perangkat lain yang tersambung? Di perangkat itu buka Google Drive, ketuk Sambungkan perangkat lain, lalu scan kodenya dengan
+            perangkat ini. Tidak perlu izin Google lagi.
+          </p>
         </>
       )}
 
@@ -113,6 +126,7 @@ export function Drive() {
               <p role="status">{SAMAKAN[samakan.status]}</p>
             )}
           </div>
+          <PasangPerangkat />
           <button className="tombol tombol-garis" onClick={() => setTanya(true)}>
             Putuskan akun ini
           </button>
@@ -133,7 +147,8 @@ export function Drive() {
       )}
 
       <Dialog buka={tanya} judul="Putuskan Google Drive?" tutup={() => setTanya(false)} aksi="Putuskan" jalankan={putuskan}>
-        Foto yang sudah di Drive tidak dihapus. Foto baru menunggu di perangkat sampai ada akun yang disambungkan.
+        Foto yang sudah di Drive tidak dihapus. Foto baru menunggu di perangkat sampai ada akun yang disambungkan. Perangkat lain yang disambungkan
+        lewat kode dari browser ini ikut terputus, karena memakai sambungan yang sama.
       </Dialog>
     </section>
   );

@@ -260,6 +260,19 @@ export async function buangBerkas(id: string) {
   if (!r.ok && r.status !== 404) throw await galatDari(r);
 }
 
+export interface TautanPasang {
+  tautan: string;
+  sampai: number;
+}
+
+/** Tautan berwaktu untuk menyambungkan perangkat lain memakai sambungan browser ini. */
+export async function buatTautanPasang(): Promise<TautanPasang> {
+  const r = await ambil('/api/drive/tautan', { method: 'POST' });
+  if (r.status === 401) throw new GalatDrive('belum_tersambung', 'Browser ini belum tersambung ke Google Drive.');
+  if (!r.ok) throw new GalatDrive('jaringan', 'Server tidak menjawab.');
+  return r.json();
+}
+
 export async function putuskanDrive() {
   await ambil('/api/drive/putus', { method: 'POST' });
   lupakanToken();

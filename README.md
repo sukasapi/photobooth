@@ -62,6 +62,19 @@ Yang perlu diketahui:
 - Akun Google Workspace sering melarang tautan publik. Pakai akun Google pribadi.
 - Mengganti `KUNCI_SESI` memutus sambungan Drive di semua perangkat.
 
+## Menyambungkan perangkat lain
+
+Perangkat kedua tidak perlu izin Google lagi.
+
+1. Di perangkat yang sudah tersambung, buka `/pengaturan#drive`, lalu ketuk **Sambungkan perangkat lain**.
+2. Scan QR yang muncul dengan kamera perangkat baru, lalu buka tautannya di browser yang dipakai untuk booth.
+3. Buat PIN di perangkat baru. Nama acara dan bingkai terambil sendiri dari Drive.
+
+- Kode berlaku 10 menit. Selama itu, siapa pun yang memegangnya bisa memakai Drive-mu lewat aplikasi ini, jadi tunjukkan hanya ke perangkat sendiri.
+- Buat kode dari alamat Vercel. Kode dari `localhost` hanya bisa dibuka di komputer itu.
+- Semua perangkat yang disambungkan lewat kode memakai sambungan yang sama. **Putuskan akun ini** di salah satunya ikut memutus yang lain.
+- Tiap perangkat tetap butuh satu kali scan, karena alamat Vercel bisa dibuka siapa saja.
+
 ## Satu pengaturan untuk semua browser
 
 Pengaturan dititipkan di Google Drive, di file `Photobooth - pengaturan.json`. File ini tidak dibagikan ke siapa pun. Browser lain cukup disambungkan ke akun yang sama, lalu pengaturannya terambil sendiri. Alamat localhost dan Vercel juga bisa saling berbagi, asalkan memakai Client ID yang sama.
@@ -159,7 +172,7 @@ Ikon aplikasi masih sementara. Ganti `public/ikon.svg`, `ikon-192.png`, dan `iko
 ## Hasil pemeriksaan, 21 Desember 2026
 
 - `npm audit`: 0 kerentanan.
-- `npm test`: 86 tes lolos.
+- `npm test`: 91 tes lolos.
 - Alur tamu dan pengaturan dicoba di Chrome dengan kamera tiruan, pada 12 ukuran layar dari 390x844 sampai 1920x1080, untuk mode strip dan satu foto sekaligus maupun mode pilih. Contoh tampilannya ada di `docs/screenshots`.
 - Mode sekaligus dicoba dengan Google Drive tiruan: folder sesi, QR folder, dan cetak 2 lembar dalam satu perintah.
 - Google Drive dicoba dengan server tiruan, dan Canon dengan kamera simulasi. Akun Google, Canon EOS M10, printer, dan tablet yang asli belum dicoba.

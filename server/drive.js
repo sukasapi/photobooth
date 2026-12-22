@@ -9,6 +9,8 @@ const KUKI_DRIVE = 'pb_drive';
 const KUKI_STATE = 'pb_state';
 // Chrome memotong umur kuki di 400 hari. Umurnya diperpanjang setiap token diminta.
 const UMUR_KUKI_DRIVE = 400 * 24 * 60 * 60;
+// Kode untuk perangkat lain hanya berlaku sebentar, karena siapa pun yang memegangnya bisa memakai Drive pemilik.
+const UMUR_KODE_PASANG = 10 * 60_000;
 
 function konfigurasi() {
   const { GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: rahasia, KUNCI_SESI: kunci } = process.env;
@@ -174,6 +176,31 @@ export async function token(request) {
     200,
     buatKuki(request, KUKI_DRIVE, kuki(request, KUKI_DRIVE), UMUR_KUKI_DRIVE),
   );
+}
+
+/** Tautan untuk perangkat lain. Isinya sambungan Drive browser ini, tersandi dan berbatas waktu, jadi tanpa izin Google ulang. */
+export function tautanPasang(request) {
+  const conf = konfigurasi();
+  if (!conf) return json({ kode: 'belum_dikonfigurasi' }, 503);
+  const segar = tokenTersimpan(request, conf);
+  if (!segar) return json({ kode: 'belum_tersambung' }, 401);
+  const sampai = Date.now() + UMUR_KODE_PASANG;
+  const kode = sandikan(JSON.stringify({ pasang: segar, sampai }), conf.kunci);
+  return json({ tautan: `${asal(request)}/api/drive/pasang?kode=${kode}`, sampai });
+}
+
+export function pasang(request) {
+  const conf = konfigurasi();
+  if (!conf) return keHalaman(request, 'belum_dikonfigurasi');
+  let isi = null;
+  try {
+    isi = JSON.parse(bukaSandi(new URL(request.url).searchParams.get('kode') ?? '', conf.kunci) ?? 'null');
+  } catch {
+    // Isi kuki biasa juga tersandi dengan kunci yang sama, tapi bukan JSON, jadi tidak bisa dipakai sebagai kode.
+  }
+  if (typeof isi?.pasang !== 'string' || typeof isi.sampai !== 'number') return keHalaman(request, 'kode_salah');
+  if (isi.sampai < Date.now()) return keHalaman(request, 'kode_kedaluwarsa');
+  return keHalaman(request, 'dipasangkan', [buatKuki(request, KUKI_DRIVE, sandikan(isi.pasang, conf.kunci), UMUR_KUKI_DRIVE)]);
 }
 
 export async function putus(request) {
