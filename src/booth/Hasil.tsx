@@ -5,6 +5,7 @@ import { tautanQr } from '../lib/drive';
 import { usePengaturan } from '../lib/pengaturan';
 import { useSinkron, type KeadaanSinkron } from '../lib/sinkron';
 import { namaBerkas, unduh, useAlamat } from '../lib/tampilan';
+import { LinkPendek } from './LinkPendek';
 import { Qr } from './Qr';
 import { useMundur } from './useMundur';
 
@@ -90,6 +91,7 @@ export function Hasil({ lembar, tersimpan, selesai }: Props) {
               <h1>{pesan.judul}</h1>
               <p>{pesan.isi}</p>
             </div>
+            {pakaiQr && <LinkPendek foto={foto.find((f) => tautanQr(f))} />}
           </div>
         ) : (
           <div className="kartu-qr" role="alert">

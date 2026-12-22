@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { callback, mulai, pasang, putus, status, tautanPasang, token } from '../server/drive.js';
+import { buatPendek, bukaPendek } from '../server/pendek.js';
 
 const CAKUPAN = 'https://www.googleapis.com/auth/drive.file';
 const minta = (jalur, kuki = '', headers = {}) => new Request(`http://localhost:8107${jalur}`, { headers: { cookie: kuki, ...headers } });
@@ -169,4 +170,106 @@ it('putus mencabut izin di Google dan menghapus kuki', async () => {
   const r = await putus(minta('/api/drive/putus', kuki));
   expect(String(f.mock.calls[0][1].body)).toBe('token=segar-rahasia');
   expect(r.headers.getSetCookie()[0]).toContain('Max-Age=0');
+});
+
+describe('link pendek', () => {
+  const ID = '1AbCdEfGhIjKlMnOpQrStUvWxYz_-0123';
+  const mintaPendek = (isi, kuki, headers = {}) =>
+    new Request('http://localhost:8107/api/drive/pendek', { method: 'POST', headers: { cookie: kuki, 'content-type': 'application/json', ...headers }, body: JSON.stringify(isi) });
+  const buka = (kode) => bukaPendek(minta(`/api/pendek?kode=${encodeURIComponent(kode)}`));
+
+  function gudangPalsu() {
+    const data = new Map();
+    const f = vi.fn(async (url, init) => {
+      if (url !== 'https://kv.uji' || init.headers.Authorization !== 'Bearer token-kv') return new Response('{"error":"Unauthorized"}', { status: 401 });
+      const [cmd, k, v, ...opsi] = JSON.parse(init.body);
+      if (cmd === 'GET') return new Response(JSON.stringify({ result: data.get(k) ?? null }));
+      if (cmd === 'SET') {
+        if (opsi.includes('NX') && data.has(k)) return new Response('{"result":null}');
+        data.set(k, v);
+        return new Response('{"result":"OK"}');
+      }
+      return new Response('{"error":"ERR unknown command"}', { status: 400 });
+    });
+    vi.stubGlobal('fetch', f);
+    return { data, f };
+  }
+
+  async function kukiBooth() {
+    const kuki = kukiDari(await sambungkan());
+    vi.stubEnv('KV_REST_API_URL', 'https://kv.uji/');
+    vi.stubEnv('KV_REST_API_TOKEN', 'token-kv');
+    return kuki;
+  }
+
+  it('mati dengan jelas kalau Upstash belum diatur', async () => {
+    const kuki = kukiDari(await sambungkan());
+    expect((await buatPendek(mintaPendek({ jenis: 'folder', id: ID }, kuki))).status).toBe(503);
+    expect((await status(minta('/api/drive/status', kuki)).json()).pendek).toBe(false);
+  });
+
+  it('hanya booth yang tersambung ke Drive yang boleh membuat kode', async () => {
+    await kukiBooth();
+    const { f } = gudangPalsu();
+    expect((await buatPendek(mintaPendek({ jenis: 'folder', id: ID }, ''))).status).toBe(401);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('menolak tujuan selain folder atau berkas Drive', async () => {
+    const kuki = await kukiBooth();
+    const { f } = gudangPalsu();
+    for (const isi of [{ jenis: 'constructor', id: ID }, { jenis: 'folder', id: 'https://jahat.example/x' }, { jenis: 'folder' }, { jenis: 'berkas', id: 'pendek' }]) {
+      expect((await buatPendek(mintaPendek(isi, kuki))).status).toBe(400);
+    }
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it('membuat kode 8 huruf tanpa huruf mirip, dan kode yang sama untuk tujuan yang sama', async () => {
+    const kuki = await kukiBooth();
+    const { data } = gudangPalsu();
+    const satu = await (await buatPendek(mintaPendek({ jenis: 'folder', id: ID }, kuki, { 'x-forwarded-host': 'booth.vercel.app', 'x-forwarded-proto': 'https' }))).json();
+    expect(satu.kode).toMatch(/^[a-hjkmnp-z2-9]{8}$/);
+    expect(satu.tautan).toBe(`https://booth.vercel.app/f/${satu.kode}`);
+    expect(data.get(`pb:f:${satu.kode}`)).toBe(`folder:${ID}`);
+    expect((await (await buatPendek(mintaPendek({ jenis: 'folder', id: ID }, kuki))).json()).kode).toBe(satu.kode);
+    expect((await (await buatPendek(mintaPendek({ jenis: 'berkas', id: ID }, kuki))).json()).kode).not.toBe(satu.kode);
+    expect(await (await status(minta('/api/drive/status', kuki))).json()).toMatchObject({ pendek: true });
+  });
+
+  it('mengalihkan tamu ke folder atau foto di Drive, huruf besar juga diterima', async () => {
+    const kuki = await kukiBooth();
+    gudangPalsu();
+    const folder = (await (await buatPendek(mintaPendek({ jenis: 'folder', id: ID }, kuki))).json()).kode;
+    const berkas = (await (await buatPendek(mintaPendek({ jenis: 'berkas', id: ID }, kuki))).json()).kode;
+    const r = await buka(` ${folder.toUpperCase()} `);
+    expect(r.status).toBe(302);
+    expect(r.headers.get('location')).toBe(`https://drive.google.com/drive/folders/${ID}`);
+    expect((await buka(berkas)).headers.get('location')).toBe(`https://drive.google.com/file/d/${ID}/view`);
+  });
+
+  it('kode tidak dikenal atau isi gudang aneh menampilkan halaman tidak ditemukan', async () => {
+    await kukiBooth();
+    const { data, f } = gudangPalsu();
+    data.set('pb:f:abcdefgh', 'lain:https://jahat.example');
+    for (const kode of ['abcdefgh', 'zzzzzzzz']) {
+      const r = await buka(kode);
+      expect(r.status).toBe(404);
+      expect(await r.text()).toContain('Link foto tidak ditemukan');
+    }
+    const panggilan = f.mock.calls.length;
+    expect((await buka('../../etc')).status).toBe(404);
+    expect((await buka('abc0o1il')).status).toBe(404);
+    expect(f.mock.calls.length).toBe(panggilan);
+  });
+
+  it('gangguan Upstash tidak membocorkan isi galat', async () => {
+    const kuki = await kukiBooth();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"WRONGPASS rahasia"}', { status: 401 })));
+    const diam = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const r = await buatPendek(mintaPendek({ jenis: 'folder', id: ID }, kuki));
+    expect(r.status).toBe(502);
+    expect(await r.text()).not.toContain('rahasia');
+    expect((await buka('abcdefgh')).status).toBe(503);
+    diam.mockRestore();
+  });
 });

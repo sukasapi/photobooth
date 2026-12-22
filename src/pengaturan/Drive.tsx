@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { putuskanDrive } from '../lib/drive';
+import { putuskanDrive, statusServer } from '../lib/drive';
 import { useKeadaanSamakan } from '../lib/samakan';
 import { periksaSambungan, picuSinkron, useSinkron } from '../lib/sinkron';
 import { teksUkuran } from '../lib/tampilan';
@@ -31,6 +31,18 @@ export function Drive() {
   const [hasil] = useState(() => new URLSearchParams(location.search).get('drive') ?? '');
   const [tanya, setTanya] = useState(false);
   const [gagalPutus, setGagalPutus] = useState(false);
+  const [pendek, setPendek] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let aktif = true;
+    statusServer().then(
+      (st) => aktif && setPendek(Boolean(st.pendek)),
+      () => {},
+    );
+    return () => {
+      aktif = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (location.search) history.replaceState(null, '', '/pengaturan#drive');
@@ -110,6 +122,12 @@ export function Drive() {
             )}
             <dt>Internet</dt>
             <dd>{s.online ? 'Tersambung' : 'Terputus, foto menunggu di perangkat'}</dd>
+            {pendek !== null && (
+              <>
+                <dt>Link pendek</dt>
+                <dd>{pendek ? 'Aktif, tampil di bawah QR' : 'Belum diatur (opsional, lihat README)'}</dd>
+              </>
+            )}
           </dl>
           {s.galat && (
             <p className="pesan-galat" role="alert">

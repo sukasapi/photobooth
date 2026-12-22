@@ -31,6 +31,11 @@ const JENIS = {
 const server = createServer(async (req, res) => {
   try {
     if (req.url.startsWith('/api/')) return await layaniApi(req, res);
+    // Link pendek: sama dengan rewrite /f/:kode di vercel.json.
+    if (req.url.startsWith('/f/')) {
+      req.url = `/api/pendek?kode=${encodeURIComponent(req.url.slice(3).split(/[/?#]/)[0])}`;
+      return await layaniApi(req, res);
+    }
     let jalur = decodeURIComponent(req.url.split('?')[0]);
     if (jalur === '/' || jalur === '/pengaturan') jalur = '/index.html';
     const berkas = normalize(join(DIST, jalur));

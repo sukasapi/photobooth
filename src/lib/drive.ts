@@ -45,6 +45,8 @@ export interface StatusServer {
   dikonfigurasi: boolean;
   tersambung: boolean;
   alamatCallback: string;
+  /** Upstash sudah diatur, jadi link pendek bisa dibuat. */
+  pendek: boolean;
 }
 
 export async function statusServer(): Promise<StatusServer> {
@@ -205,6 +207,25 @@ export const tautanDrive = (id: string) => `https://drive.google.com/file/d/${id
 export const tautanFolder = (id: string) => `https://drive.google.com/drive/folders/${id}`;
 
 /** Foto dari sesi strip dan satu foto memakai QR folder sesinya, foto lain memakai QR filenya sendiri. */
+const linkPendek = new Map<string, Promise<string | null>>();
+
+/** Link pendek di alamat booth untuk folder sesi atau satu foto. null kalau belum diatur, offline, atau gagal. */
+export function buatLinkPendek(f: Pick<Foto, 'sesi' | 'folderSesi' | 'driveId'>): Promise<string | null> {
+  const tujuan = f.sesi ? f.folderSesi && { jenis: 'folder', id: f.folderSesi } : f.driveId && { jenis: 'berkas', id: f.driveId };
+  if (!tujuan) return Promise.resolve(null);
+  const kunci = `${tujuan.jenis}:${tujuan.id}`;
+  let janji = linkPendek.get(kunci);
+  if (!janji) {
+    janji = ambil('/api/drive/pendek', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tujuan) })
+      .then(async (r) => (r.ok ? ((await r.json()) as { tautan: string }).tautan : null))
+      .catch(() => null);
+    linkPendek.set(kunci, janji);
+    // Yang gagal tidak diingat, supaya dicoba lagi saat internet kembali.
+    void janji.then((t) => t || linkPendek.delete(kunci));
+  }
+  return janji;
+}
+
 export function tautanQr(f: Pick<Foto, 'sesi' | 'folderSesi' | 'driveId'>) {
   if (f.sesi) return f.folderSesi ? tautanFolder(f.folderSesi) : undefined;
   return f.driveId ? tautanDrive(f.driveId) : undefined;

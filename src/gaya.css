@@ -606,6 +606,46 @@ select {
   grid-column: 1 / -1;
 }
 
+/* Huruf mono supaya tiap karakter jelas saat diketik ulang dari layar */
+.link-pendek {
+  container-type: inline-size;
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  margin-top: 0.75rem;
+}
+
+.link-pendek p {
+  font-size: 0.95rem;
+}
+
+.link-pendek .angka {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.link-host,
+.link-jalur {
+  white-space: nowrap;
+}
+
+/* Alamat panjang mengecil sampai muat satu baris. Lebar tiap huruf JetBrains Mono 0,6 em. */
+.link-host {
+  font-size: min(1em, 100cqi / (var(--huruf-host, 20) * 0.61));
+}
+
+/* Di kartu QR, link mengambil lebar penuh di bawah QR dan teks */
+.kartu-qr > .link-pendek {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+dialog .link-pendek {
+  margin: 0.25rem 0 0.75rem;
+}
+
 .hasil .kartu-qr h1 {
   margin-bottom: 0.4rem;
   font-size: 1.5rem;
@@ -701,6 +741,20 @@ select {
   }
   .hasil-keduanya .qr {
     width: min(38vw, 26dvh);
+  }
+}
+
+/* Tablet tegak: link pendek di bawah teks, di samping QR, supaya kartu tidak bertambah tinggi */
+@media (orientation: portrait) and (min-width: 700px) {
+  .kartu-qr:has(> .link-pendek) > .qr {
+    grid-row: span 2;
+  }
+  .kartu-qr:has(> .link-pendek) > div:not(.link-pendek) {
+    align-self: end;
+  }
+  .kartu-qr:has(> .link-pendek) > .link-pendek {
+    grid-column: 2;
+    align-self: start;
   }
 }
 

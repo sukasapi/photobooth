@@ -1,7 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "rewrites": [{ "source": "/pengaturan", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/f/:kode", "destination": "/api/pendek?kode=:kode" },
+    { "source": "/pengaturan", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

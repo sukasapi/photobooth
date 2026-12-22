@@ -75,6 +75,22 @@ Perangkat kedua tidak perlu izin Google lagi.
 - Semua perangkat yang disambungkan lewat kode memakai sambungan yang sama. **Putuskan akun ini** di salah satunya ikut memutus yang lain.
 - Tiap perangkat tetap butuh satu kali scan, karena alamat Vercel bisa dibuka siapa saja.
 
+## Link pendek di bawah QR
+
+Opsional. Untuk tamu yang HP-nya tidak bisa scan, layar hasil menampilkan link seperti `alamatmu.vercel.app/f/k7p2xq9m` di bawah QR. Link ini butuh penyimpanan kecil Upstash Redis.
+
+1. Di Vercel, buka project ini, tab **Storage**, lalu buat database **Upstash for Redis** dan hubungkan ke project ini. Vercel menambahkan `KV_REST_API_URL` dan `KV_REST_API_TOKEN` sendiri. Nama menunya bisa sedikit berbeda.
+2. Deploy ulang.
+3. Untuk komputer lokal, salin kedua nilai itu ke `.env`, lalu jalankan ulang `npm run start`. Nama `UPSTASH_REDIS_REST_URL` dan `UPSTASH_REDIS_REST_TOKEN` dari console Upstash juga terbaca.
+4. Cek di `/pengaturan#drive`: baris **Link pendek** harus tertulis "Aktif, tampil di bawah QR".
+
+- Kodenya 8 huruf acak tanpa huruf yang mirip (0, o, 1, i, l), dan berlaku 1 tahun. Huruf besar atau kecil sama saja.
+- Hanya booth yang tersambung ke Drive yang bisa membuat link.
+- Kalau Upstash belum diatur atau internet putus, link tidak tampil. QR tetap jalan.
+- Siapa pun yang melihat link di layar bisa membuka foto sesi itu, sama seperti QR. Link lebih mudah dicatat orang lain, jadi pertimbangkan posisi layar.
+- Panjang link mengikuti alamat Vercel-mu. Domain sendiri yang pendek membuat link lebih mudah diketik.
+- Di galeri `/pengaturan#foto`, tombol **Perbesar QR** juga menampilkan link ini dan tombol **Salin link**.
+
 ## Satu pengaturan untuk semua browser
 
 Pengaturan dititipkan di Google Drive, di file `Photobooth - pengaturan.json`. File ini tidak dibagikan ke siapa pun. Browser lain cukup disambungkan ke akun yang sama, lalu pengaturannya terambil sendiri. Alamat localhost dan Vercel juga bisa saling berbagi, asalkan memakai Client ID yang sama.
@@ -163,7 +179,7 @@ npm run build   # periksa tipe lalu build ke dist/
 | `src/pengaturan` | Halaman penyelenggara |
 | `src/lib` | Penyimpanan, bingkai, kamera, cetak, Drive, antrean unggah |
 | `server` | Izin Google dan server lokal |
-| `api` | Pintu masuk Vercel Functions, meneruskan ke `server/drive.js` |
+| `api` | Pintu masuk Vercel Functions, meneruskan ke `server/drive.js` dan `server/pendek.js` |
 
 Ikon aplikasi masih sementara. Ganti `public/ikon.svg`, `ikon-192.png`, dan `ikon-512.png` dengan logomu.
 
@@ -172,7 +188,7 @@ Ikon aplikasi masih sementara. Ganti `public/ikon.svg`, `ikon-192.png`, dan `iko
 ## Hasil pemeriksaan, 21 Desember 2026
 
 - `npm audit`: 0 kerentanan.
-- `npm test`: 91 tes lolos.
+- `npm test`: 98 tes lolos.
 - Alur tamu dan pengaturan dicoba di Chrome dengan kamera tiruan, pada 12 ukuran layar dari 390x844 sampai 1920x1080, untuk mode strip dan satu foto sekaligus maupun mode pilih. Contoh tampilannya ada di `docs/screenshots`.
 - Mode sekaligus dicoba dengan Google Drive tiruan: folder sesi, QR folder, dan cetak 2 lembar dalam satu perintah.
 - Google Drive dicoba dengan server tiruan, dan Canon dengan kamera simulasi. Akun Google, Canon EOS M10, printer, dan tablet yang asli belum dicoba.

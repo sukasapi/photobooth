@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { LinkPendek } from '../booth/LinkPendek';
 import { Qr } from '../booth/Qr';
 import { cetak } from '../lib/cetak';
 import { ambilBerkas, daftarFoto, hapusFoto, hitungFoto, ubahFoto, type Foto as DataFoto } from '../lib/db';
@@ -189,6 +190,7 @@ export function Foto() {
         {tautanTanya && (
           <>
             <Qr isi={tautanTanya} keterangan={tanya?.foto.sesi ? 'Kode QR menuju folder sesi di Google Drive' : 'Kode QR menuju foto di Google Drive'} />
+            <LinkPendek foto={tanya?.foto} salin />
             <a className="tautan" href={tautanTanya} target="_blank" rel="noreferrer">
               Buka di Google Drive
             </a>

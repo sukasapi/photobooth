@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { gudang } from './gudang.js';
 
 const URL_IZIN = 'https://accounts.google.com/o/oauth2/v2/auth';
 const URL_TOKEN = 'https://oauth2.googleapis.com/token';
@@ -36,7 +37,7 @@ function bukaSandi(teks, kunci) {
   }
 }
 
-function asal(request) {
+export function asal(request) {
   const url = new URL(request.url);
   const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.host;
   const skema = request.headers.get('x-forwarded-proto')?.split(',')[0].trim() ?? url.protocol.replace(':', '');
@@ -87,12 +88,18 @@ function tokenTersimpan(request, conf) {
   return nilai ? bukaSandi(nilai, conf.kunci) : null;
 }
 
+export function tersambung(request) {
+  const conf = konfigurasi();
+  return Boolean(conf && tokenTersimpan(request, conf));
+}
+
 export function status(request) {
   const conf = konfigurasi();
   return json({
     dikonfigurasi: Boolean(conf),
     tersambung: Boolean(conf && tokenTersimpan(request, conf)),
     alamatCallback: alamatCallback(request),
+    pendek: Boolean(gudang()),
   });
 }
 
